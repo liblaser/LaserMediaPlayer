@@ -66,6 +66,9 @@ data class PlayerUi(
     /** A DVD or Blu-ray menu is showing: the arrows go to the disc, and
      * there is no time to show nor seek in. */
     val inMenu: Boolean = false,
+    /** The menu showing is a Blu-ray's pop-up, asked for over the film: the
+     * Back key closes it rather than leave the film. */
+    val popup: Boolean = false,
     val ended: Boolean = false,
     val error: Boolean = false,
     /** The error is a protected Blu-ray failing to open: its keys are most
@@ -594,11 +597,45 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
         return find(root) ?: root
     }
 
-    /** Back to the disc's menu: the title marked as one. */
+    /**
+     * The disc's menu: a DVD's root menu - its menu title, which dvdnav
+     * opens on it; a Blu-ray's pop-up, over the film - a key to the disc,
+     * which closes it too.
+     */
     fun openDiscMenu() {
         if (finished || !hasDiscMenu) return
+        if (kind == DiscKind.BLURAY) {
+            if (!_state.value.inMenu) {
+                popupAsked = true
+                main.removeCallbacks(popupAskExpired)
+                main.postDelayed(popupAskExpired, POPUP_ASK_MS)
+            }
+            player.navigate(NAVIGATE_POPUP)
+            return
+        }
         val menu = player.titles?.indexOfFirst { it.isMenu } ?: -1
         if (menu >= 0) player.title = menu
+    }
+
+    /**
+     * The remote's Menu key: the disc's menu, as its button opens it - but
+     * in a DVD's menu, back to the film where it was left, as a DVD player's
+     * Menu key does: dvdnav's menu title's first chapter is its "Resume",
+     * which does nothing without a film to go back to. Whether the key was
+     * used.
+     */
+    fun menuKey(): Boolean {
+        if (finished || !hasDiscMenu) return false
+        if (kind == DiscKind.DVD_VIDEO && _state.value.inMenu) {
+            val menu = player.titles?.indexOfFirst { it.isMenu } ?: -1
+            if (menu >= 0 && player.title == menu) {
+                Log.d(LASER_TAG, "menu: back to the film")
+                player.chapter = DVD_MENU_RESUME
+            }
+            return true
+        }
+        openDiscMenu()
+        return true
     }
 
     /** The picture's shape, from the video track playing: a DVD's menus
@@ -1545,12 +1582,25 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
 
     /* ---- menus ----------------------------------------------------------- */
 
+    /* The pop-up asked for, not shown yet - for POPUP_ASK_MS at most: a disc
+     * without one ignores the key. Then the title it shows over, while it
+     * shows a menu; -1 otherwise. */
+    private var popupAsked = false
+    private var popupTitle = -1
+    private val popupAskExpired = Runnable { popupAsked = false }
+
     private fun refreshMenuState() {
         val titles = player.titles
         val current = player.title
         val inMenu = titles?.getOrNull(current)?.isMenu == true
         val wasInMenu = _state.value.inMenu
-        _state.update { it.copy(inMenu = inMenu) }
+        if (inMenu && popupAsked) {
+            popupAsked = false
+            main.removeCallbacks(popupAskExpired)
+            popupTitle = current
+        }
+        if (!inMenu || current != popupTitle) popupTitle = -1
+        _state.update { it.copy(inMenu = inMenu, popup = popupTitle >= 0) }
         if (menusPlay && choiceTitle != null) {
             if (current == choiceTitle && !inMenu) choiceReached = true
             /* A menu after it: from then on, the menus decide. */
@@ -1701,6 +1751,12 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
 
     private companion object {
         const val MENU_WATCH_MS = 500L
+        /* libvlc_navigate_popup: libvlcjni's Navigate has no constant for it. */
+        const val NAVIGATE_POPUP = 5
+        /* The chapter of dvdnav's menu title that resumes the film. */
+        const val DVD_MENU_RESUME = 0
+        /* A pop-up asked for shows within this, or not at all. */
+        const val POPUP_ASK_MS = 2_000L
         /* A DVD-Audio chapter entered by playback going on, not by a seek:
          * this soon after its start. */
         const val NATURAL_STEP_MS = 1_500L

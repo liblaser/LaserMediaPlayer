@@ -113,7 +113,11 @@ import org.videolan.libvlc.util.VLCVideoLayout
  * The remote: while the controls are hidden, left/right seek, the controls
  * staying hidden, and OK, up and down show them; while they show, the arrows
  * move between them; while a disc menu shows, the arrows and OK go to it.
- * Media keys work at any time.
+ * Media keys work at any time, and so do the Menu key (see
+ * PlayerController.menuKey()), the audio track and captions keys, which
+ * open the audio and subtitle choices.
+ *
+ * The menu button opens a DVD's root menu, a Blu-ray's pop-up.
  *
  * A first picture long in coming is waited for with the disc turning, as
  * when it is identified, and what it waits for when that is known (Wait).
@@ -153,6 +157,8 @@ fun VideoPlayer(
     BackHandler {
         when {
             sheet != null -> sheet = null
+            /* A Blu-ray's pop-up, over the film: closed, the film goes on. */
+            ui.popup -> controller.openDiscMenu()
             overlay && controls && form == FormFactor.TV && ui.playing -> controls = false
             else -> onBack()
         }
@@ -205,6 +211,22 @@ fun VideoPlayer(
     LaunchedEffect(cropped) { controller.setCropped(cropped) }
 
     val showControls: () -> Unit = { controls = true; activity++ }
+    /* The remote's audio track and captions keys: the choices their buttons
+     * open, when the buttons are there. Whether the key was used. */
+    val openSheet: (TrackSheetKind) -> Boolean = { kind ->
+        val fileTracks = ui.fileTracks
+        val there = when {
+            ui.inMenu || ui.error -> false
+            fileTracks != null ->
+                if (kind == TrackSheetKind.AUDIO) fileTracks.audio.isNotEmpty()
+                else fileTracks.subtitles.isNotEmpty()
+            kind == TrackSheetKind.AUDIO ->
+                request.disc.kind == DiscKind.VIDEO_CD || request.disc.audioTracks.isNotEmpty()
+            else -> request.disc.kind != DiscKind.VIDEO_CD && request.disc.subtitleTracks.isNotEmpty()
+        }
+        if (there) sheet = kind
+        there
+    }
     Box(
         Modifier
             .fillMaxSize()
@@ -233,7 +255,7 @@ fun VideoPlayer(
                     return@onPreviewKeyEvent true
                 }
                 handleKey(event.key, ui, controller, controlsShown = controlsShown,
-                          showControls = showControls)
+                          showControls = showControls, openSheet = openSheet)
             }
             .onFocusChanged { rootFocused = it.isFocused }
             .focusRequester(rootFocus)
@@ -302,14 +324,17 @@ fun VideoPlayer(
 
 /** The remote's keys. Returns whether the key was used. */
 private fun handleKey(key: Key, ui: PlayerUi, controller: PlayerController,
-                      controlsShown: Boolean, showControls: () -> Unit): Boolean {
+                      controlsShown: Boolean, showControls: () -> Unit,
+                      openSheet: (TrackSheetKind) -> Boolean): Boolean {
     when (key) {
         Key.MediaPlayPause, Key.MediaPlay, Key.MediaPause -> { controller.togglePause(); return true }
         Key.MediaNext -> { controller.nextChapter(); return true }
         Key.MediaPrevious -> { controller.previousChapter(); return true }
         Key.MediaFastForward -> { controller.seekBy(SEEK_STEP_MS); showControls(); return true }
         Key.MediaRewind -> { controller.seekBy(-SEEK_STEP_MS); showControls(); return true }
-        Key.Menu -> if (controller.hasDiscMenu && !ui.inMenu) { controller.openDiscMenu(); return true }
+        Key.Menu -> if (controller.menuKey()) return true
+        Key.MediaAudioTrack -> if (openSheet(TrackSheetKind.AUDIO)) return true
+        Key.Captions -> if (openSheet(TrackSheetKind.SUBTITLES)) return true
     }
     if (ui.inMenu) {
         val action = when (key) {
