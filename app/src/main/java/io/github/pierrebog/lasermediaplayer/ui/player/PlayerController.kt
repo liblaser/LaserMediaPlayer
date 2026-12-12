@@ -69,6 +69,9 @@ data class PlayerUi(
     /** The menu showing is a Blu-ray's pop-up, asked for over the film: the
      * Back key closes it rather than leave the film. */
     val popup: Boolean = false,
+    /** The menu showing is a DVD's, opened over its film: the Back key goes
+     * back to the film rather than leave it. */
+    val filmBehind: Boolean = false,
     val ended: Boolean = false,
     val error: Boolean = false,
     /** The error is a protected Blu-ray failing to open: its keys are most
@@ -604,17 +607,34 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
      */
     fun openDiscMenu() {
         if (finished || !hasDiscMenu) return
+        if (!_state.value.inMenu) {
+            menuAsked = true
+            main.removeCallbacks(menuAskExpired)
+            main.postDelayed(menuAskExpired, MENU_ASK_MS)
+        }
         if (kind == DiscKind.BLURAY) {
-            if (!_state.value.inMenu) {
-                popupAsked = true
-                main.removeCallbacks(popupAskExpired)
-                main.postDelayed(popupAskExpired, POPUP_ASK_MS)
-            }
             player.navigate(NAVIGATE_POPUP)
             return
         }
         val menu = player.titles?.indexOfFirst { it.isMenu } ?: -1
         if (menu >= 0) player.title = menu
+    }
+
+    /**
+     * In a DVD's menu, back to the film where it was left: dvdnav's menu
+     * title's first chapter is its "Resume", which does nothing without a
+     * film to go back to. Asked once: no longer [PlayerUi.filmBehind], so
+     * that a Back key the disc ignores leaves the next time.
+     */
+    fun resumeFilm() {
+        if (finished || kind != DiscKind.DVD_VIDEO || !_state.value.inMenu) return
+        askedMenuTitle = -1
+        _state.update { it.copy(filmBehind = false) }
+        val menu = player.titles?.indexOfFirst { it.isMenu } ?: -1
+        if (menu >= 0 && player.title == menu) {
+            Log.d(LASER_TAG, "menu: back to the film")
+            player.chapter = DVD_MENU_RESUME
+        }
     }
 
     /**
@@ -627,11 +647,7 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
     fun menuKey(): Boolean {
         if (finished || !hasDiscMenu) return false
         if (kind == DiscKind.DVD_VIDEO && _state.value.inMenu) {
-            val menu = player.titles?.indexOfFirst { it.isMenu } ?: -1
-            if (menu >= 0 && player.title == menu) {
-                Log.d(LASER_TAG, "menu: back to the film")
-                player.chapter = DVD_MENU_RESUME
-            }
+            resumeFilm()
             return true
         }
         openDiscMenu()
@@ -1582,25 +1598,27 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
 
     /* ---- menus ----------------------------------------------------------- */
 
-    /* The pop-up asked for, not shown yet - for POPUP_ASK_MS at most: a disc
-     * without one ignores the key. Then the title it shows over, while it
-     * shows a menu; -1 otherwise. */
-    private var popupAsked = false
-    private var popupTitle = -1
-    private val popupAskExpired = Runnable { popupAsked = false }
+    /* The menu asked for over the film - a Blu-ray's pop-up, a DVD's root
+     * menu - not shown yet: for MENU_ASK_MS at most, a disc may ignore the
+     * key. Then the title it shows in, while it shows a menu; -1 otherwise. */
+    private var menuAsked = false
+    private var askedMenuTitle = -1
+    private val menuAskExpired = Runnable { menuAsked = false }
 
     private fun refreshMenuState() {
         val titles = player.titles
         val current = player.title
         val inMenu = titles?.getOrNull(current)?.isMenu == true
         val wasInMenu = _state.value.inMenu
-        if (inMenu && popupAsked) {
-            popupAsked = false
-            main.removeCallbacks(popupAskExpired)
-            popupTitle = current
+        if (inMenu && menuAsked) {
+            menuAsked = false
+            main.removeCallbacks(menuAskExpired)
+            askedMenuTitle = current
         }
-        if (!inMenu || current != popupTitle) popupTitle = -1
-        _state.update { it.copy(inMenu = inMenu, popup = popupTitle >= 0) }
+        if (!inMenu || current != askedMenuTitle) askedMenuTitle = -1
+        val asked = askedMenuTitle >= 0
+        _state.update { it.copy(inMenu = inMenu, popup = asked && kind == DiscKind.BLURAY,
+                                filmBehind = asked && kind == DiscKind.DVD_VIDEO) }
         if (menusPlay && choiceTitle != null) {
             if (current == choiceTitle && !inMenu) choiceReached = true
             /* A menu after it: from then on, the menus decide. */
@@ -1755,8 +1773,8 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
         const val NAVIGATE_POPUP = 5
         /* The chapter of dvdnav's menu title that resumes the film. */
         const val DVD_MENU_RESUME = 0
-        /* A pop-up asked for shows within this, or not at all. */
-        const val POPUP_ASK_MS = 2_000L
+        /* A menu asked for over the film shows within this, or not at all. */
+        const val MENU_ASK_MS = 2_000L
         /* A DVD-Audio chapter entered by playback going on, not by a seek:
          * this soon after its start. */
         const val NATURAL_STEP_MS = 1_500L

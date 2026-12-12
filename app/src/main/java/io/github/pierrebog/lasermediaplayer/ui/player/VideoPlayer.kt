@@ -117,7 +117,8 @@ import org.videolan.libvlc.util.VLCVideoLayout
  * PlayerController.menuKey()), the audio track and captions keys, which
  * open the audio and subtitle choices.
  *
- * The menu button opens a DVD's root menu, a Blu-ray's pop-up.
+ * The menu button opens a DVD's root menu, a Blu-ray's pop-up. Back closes
+ * the pop-up, and in a DVD's menu opened over the film goes back to it.
  *
  * A first picture long in coming is waited for with the disc turning, as
  * when it is identified, and what it waits for when that is known (Wait).
@@ -159,9 +160,17 @@ fun VideoPlayer(
             sheet != null -> sheet = null
             /* A Blu-ray's pop-up, over the film: closed, the film goes on. */
             ui.popup -> controller.openDiscMenu()
+            /* A DVD's menu, opened over its film: back to it. */
+            ui.filmBehind -> controller.resumeFilm()
             overlay && controls && form == FormFactor.TV && ui.playing -> controls = false
             else -> onBack()
         }
+    }
+    /* A disc's menu takes the screen: the controls, not drawn over it, are
+     * hidden - else the first Back would only hide them. They do not come
+     * back with the film. */
+    LaunchedEffect(ui.inMenu) {
+        if (ui.inMenu) controls = false
     }
     /* Controls hide themselves while playing, in the overlay only. */
     LaunchedEffect(controls, ui.playing, activity, sheet, overlay) {
