@@ -307,17 +307,25 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
      * version chosen, an episode, the main title, the title resumed - then
      * goes on to the next ones: extras, trailers, a protection's decoys.
      * Playback stops when it leaves that title, once reached. A Blu-ray's
-     * episode or version, without the menus: see selectEpisode(). Numbered
-     * as libVLC numbers them, from 0; -1 when unknown, and dvdread goes on. */
+     * episode or version, without the menus: see selectEpisode(); with
+     * neither chosen, the main playlist the key database names, when
+     * libbluray's main title is another (DiscInfo.blurayMainTitle) - not
+     * for a resume point found by its length, which applyResume() finds.
+     * Numbered as libVLC numbers them, from 0; -1 when unknown, and dvdread
+     * goes on. */
     private val titleToPlay = when (kind) {
         DiscKind.DVD_VIDEO ->
             if (request.row.mode != PlayMode.NO_MENUS) -1
             else request.resume?.title?.takeIf { it >= 0 } ?: request.startTitle?.let { it - 1 } ?: -1
-        DiscKind.BLURAY ->
-            if (":no-bluray-menu" !in request.options ||
-                (request.disc.seriesEpisodes.none { it.title == request.startTitle } &&
-                 versionOf(request.startTitle ?: -1) == null)) -1
-            else request.resume?.title?.takeIf { it >= 0 } ?: request.startTitle ?: -1
+        DiscKind.BLURAY -> {
+            val chosen = request.startTitle?.takeIf { start ->
+                request.disc.seriesEpisodes.any { it.title == start } || versionOf(start) != null
+            }
+            val start = chosen ?: request.disc.blurayMainTitle
+                ?.takeIf { request.resume?.let { it.title >= 0 } != false }
+            if (":no-bluray-menu" !in request.options || start == null) -1
+            else request.resume?.title?.takeIf { it >= 0 } ?: start
+        }
         else -> -1
     }
     private var titleReached = false

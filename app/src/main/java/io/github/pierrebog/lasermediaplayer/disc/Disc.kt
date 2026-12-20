@@ -256,6 +256,12 @@ data class DiscInfo(
      * starts, rather than the disc's first title - a warning, a trailer, or
      * on some discs a decoy. */
     val mainTitle: Int? = null,
+    /** A Blu-ray's main playlist, from laser.c, when the key database names
+     * one other than libbluray's main title - the film of a disc obfuscated
+     * with decoy playlists: its place among those the bluray demuxer lists
+     * without menus, from 0 - libVLC's title then. Where playback without
+     * the menus starts; null for the demuxer's own start. */
+    val blurayMainTitle: Int? = null,
     /** A Blu-ray's AACS protection, from laser.c; null if unknown. */
     val aacs: Boolean? = null,
     /** A Blu-ray whose menus are written in Java (BD-J), from laser.c: their

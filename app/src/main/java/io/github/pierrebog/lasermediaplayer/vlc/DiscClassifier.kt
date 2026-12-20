@@ -118,6 +118,7 @@ class DiscClassifier(engine: VlcEngine) {
                 " dvda=${media.getMetaExtra(DVDA_TRACKS_META)?.replace('\n', '|')}" +
                 " aacs=${media.getMetaExtra(AACS_META)} bdj=${media.getMetaExtra(BDJ_META)}" +
                 " decoys=${media.getMetaExtra(DECOYS_META)} region=${media.getMetaExtra(REGION_META)}" +
+                " main=${media.getMetaExtra(MAIN_TITLE_META)}" +
                 " versions=${media.getMetaExtra(TrackLists.VERSIONS_META)?.replace('\n', '|')}" +
                 " episodes=${media.getMetaExtra(TrackLists.EPISODES_META)?.replace('\n', '|')}")
         }
@@ -146,6 +147,9 @@ class DiscClassifier(engine: VlcEngine) {
             mainTitle = rows.firstOrNull { it.kind == DiscKind.DVD_VIDEO &&
                                            it.mode == PlayMode.NO_MENUS }
                 ?.let { LaserMrl.titleOf(it.mrl) }?.takeIf { it >= 1 },
+            blurayMainTitle = if (!bluray) null
+                else medias.firstNotNullOfOrNull { it.getMetaExtra(MAIN_TITLE_META) }
+                    ?.toIntOrNull()?.takeIf { it >= 0 },
             dvdaTracks = medias.firstNotNullOfOrNull { it.getMetaExtra(DVDA_TRACKS_META) }
                 .orEmpty().lineSequence().mapNotNull { it.trim().toLongOrNull() }.toList(),
             aacs = when (medias.firstNotNullOfOrNull { it.getMetaExtra(AACS_META) }) {
@@ -184,6 +188,9 @@ class DiscClassifier(engine: VlcEngine) {
          * "disc,drive" region masks if the drive's region forbids it. */
         const val DECOYS_META = "laser-decoys"
         const val REGION_META = "laser-region"
+        /* Set by laser.c on a Blu-ray row: the playlist the key database
+         * names as the film, when libbluray's main title is another. */
+        const val MAIN_TITLE_META = "laser-main-title"
         /* A data disc's folder: listed within a few reads, but the drive
          * may have to spin up first. libVLC's, in milliseconds. */
         const val LIST_TIMEOUT_MS = 30_000

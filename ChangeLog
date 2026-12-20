@@ -1,3 +1,12 @@
+XXXX-XX-XX: Version 0.2.4
+    - Merge Olsro's PowerVLC improvements
+        - Avoid Blu-ray decoy playlists when the key file names their real main playlist
+        - Show Blu-ray forced captions even with the subtitles off
+        - Show Blu-ray menus in the app's language when available
+        - Fix some DVDs self-selecting their first subtitle language
+        - Fix some DVDs stopping right before the movie begins
+        - Fix several crashes with BD-J
+
 2026-12-18: Version 0.2.3
     - Add Romanian as a possible default audio and subtitle language (issue #5)
     - Open a Blu-ray's Pop-up menu from playback (issue #6)
