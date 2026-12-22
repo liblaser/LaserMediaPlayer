@@ -1,0 +1,219 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="settings">Setări</string>
+    <string name="refresh">Reîmprospătare</string>
+    <string name="update_available">Versiunea %1$s este disponibilă</string>
+    <string name="back">Înapoi</string>
+
+    <!-- States without a disc -->
+    <string name="state_identifying">Se identifică discul…</string>
+    <string name="state_identifying_hint">Poate dura câteva secunde, mai mult pentru un Blu-ray.</string>
+    <string name="state_probing">Se identifică un dispozitiv USB…</string>
+    <string name="state_no_drive">Nicio unitate detectată</string>
+    <string name="state_no_drive_hint">Conectați o unitate CD, DVD sau Blu-ray USB. Pe un telefon, folosiți un adaptor OTG și asigurați-vă că unitatea este alimentată.</string>
+    <string name="state_no_disc">Niciun disc care poate fi citit</string>
+    <string name="state_no_disc_hint">Introduceți un CD, un DVD sau un Blu-ray.</string>
+    <string name="state_tray_open">Sertarul este deschis</string>
+    <string name="state_tray_open_hint">Introduceți un disc și închideți sertarul.</string>
+    <string name="state_not_responding">Disc neidentificat</string>
+    <string name="state_not_responding_hint">Unitatea nu a răspuns la timp.</string>
+    <string name="state_waking">Unitatea iese din repaus</string>
+    <string name="state_waking_hint">Discul va fi identificat imediat ce aceasta răspunde.</string>
+    <string name="state_permission">Accesul la unitate a fost refuzat</string>
+    <string name="state_permission_hint">Permiteți accesul pentru a citi discurile din această unitate.</string>
+    <string name="allow_access">Permiteți accesul</string>
+
+    <!-- Disc kinds -->
+    <string name="kind_cd">CD audio</string>
+    <string name="kind_dvd">DVD-Video</string>
+    <string name="kind_dvda">DVD-Audio</string>
+    <string name="kind_bd">Blu-ray</string>
+    <string name="kind_vcd">Video CD</string>
+    <string name="kind_data">Disc de date</string>
+    <string name="drive_empty">Goală</string>
+    <string name="drive_identifying">Se identifică…</string>
+    <string name="drive_not_responding">Nu răspunde</string>
+    <string name="drive_waking">Iese din repaus…</string>
+    <string name="drive_tray_open">Sertar deschis</string>
+
+    <!-- Play buttons -->
+    <string name="play">Redare</string>
+    <string name="resume_at">Reluare de la %1$s</string>
+    <string name="play_from_start">Redare de la început</string>
+    <string name="play_with_menus">Redare cu meniuri</string>
+    <!-- The heading over the tracks and the buttons playing without the menus. -->
+    <string name="without_menus_heading">Fără meniurile discului</string>
+    <string name="with_menus_heading">Cu meniurile discului</string>
+    <!-- The warnings over a disc's tracks: a DVD with decoys; a DVD the drive's
+         region forbids - its regions (count, then the list), the drive's - until
+         its keys are cached; a Blu-ray's menus in Java, until converted. -->
+    <string name="warning_decoys">Disc protejat</string>
+    <string name="warning_decoys_detail">se recomandă redarea cu meniurile</string>
+    <plurals name="warning_region">
+        <item quantity="one">Regiunea discului: %2$s</item>
+        <item quantity="few">Regiunile discului: %2$s</item>
+        <item quantity="other">Regiunile discului: %2$s</item>
+    </plurals>
+    <string name="warning_region_detail">unitate setată pe regiunea %1$s, prima pornire va dura mai mult</string>
+    <string name="warning_menus">Prima redare cu meniurile</string>
+    <string name="warning_menus_detail">pornirea va dura mai mult</string>
+    <string name="video_part_heading">Partea video</string>
+    <string name="play_audio_part">Redă partea audio</string>
+    <string name="play_video_part">Redă partea video</string>
+
+    <!-- Tracks -->
+    <string name="audio_track">Pistă audio</string>
+    <string name="subtitles">Subtitrări</string>
+    <string name="subtitles_off">Fără</string>
+    <string name="file_track_unknown">Necunoscut</string>
+    <string name="file_track_unknown_n">Necunoscut %1$d</string>
+    <string name="version">Versiune</string>
+    <string name="version_short">Versiunea scurtă</string>
+    <string name="version_long">Versiunea lungă</string>
+    <string name="version_theatrical">Versiunea de cinema</string>
+    <string name="episode">Episod</string>
+    <!-- An episode without its name: its number in its season, or on the disc. -->
+    <string name="episode_number">Episodul %1$d</string>
+    <!-- An episode: its number in its season, then its name. -->
+    <string name="episode_named">%1$d. %2$s</string>
+    <string name="track_n">Pista %1$d</string>
+    <string name="track_numbered">%1$s (pista %2$d)</string>
+    <string name="channels_mono">mono</string>
+    <string name="channels_stereo">stereo</string>
+    <string name="channels_multi">multicanal</string>
+    <!-- Never 1: one channel is "mono". -->
+    <string name="channels_n" tools:ignore="PluralsCandidate">%1$d canale</string>
+    <string name="audio_ext_impaired">descriere audio</string>
+    <string name="audio_ext_commentary">comentariu</string>
+    <string name="audio_ext_commentary_alt">comentariu alternativ</string>
+    <string name="sub_ext_large">caractere mari</string>
+    <string name="sub_ext_children">pentru copii</string>
+    <string name="sub_ext_captions">pentru persoane cu deficiențe de auz</string>
+    <string name="sub_ext_forced">forțate</string>
+    <string name="sub_ext_commentary">comentariu</string>
+
+    <!-- Player -->
+    <string name="player_pause">Pauză</string>
+    <string name="player_play">Redare</string>
+    <string name="player_error">Acest disc nu a putut fi redat.</string>
+    <string name="player_error_aacs">Acest Blu-ray nu a putut fi decriptat: fișierul de chei probabil nu conține cheile lui. Puteți încărca un KEYDB.cfg mai recent în opțiuni, la secțiunea Redare.</string>
+    <!-- The video player waiting for its first picture: what for, when known. -->
+    <string name="player_wait_loading">Se încarcă…</string>
+    <string name="player_wait_unreadable">Se trece peste sectoarele ilizibile…</string>
+    <string name="player_wait_unreadable_hint">Unele protecții la copiere le plasează intenționat pe disc: unitatea are nevoie de ceva timp pentru a renunța la fiecare.</string>
+    <string name="nav_up">Sus</string>
+    <string name="nav_down">Jos</string>
+    <string name="nav_left">Stânga</string>
+    <string name="nav_right">Dreapta</string>
+    <string name="nav_ok">OK</string>
+    <string name="channel_stereo">Stereo</string>
+    <string name="channel_left">Canalul stâng</string>
+    <string name="channel_right">Canalul drept</string>
+    <string name="channel_all_speakers">În toate difuzoarele</string>
+    <string name="libaacs_missing_title">libaacs lipsește</string>
+    <string name="libaacs_missing_text">Acest Blu-ray este protejat și necesită biblioteca libaacs, care nu este instalată. Instalați APK-ul libaacs, apoi reporniți Laser Media Player.</string>
+    <string name="keys_title">Fișier de chei AACS</string>
+    <string name="keys_text">Pentru a reda discuri Blu-ray protejate, libaacs are nevoie de fișierul său de chei, KEYDB.cfg. Alegeți fișierul sau o arhivă zip care îl conține.</string>
+    <string name="keys_choose">Alegeți</string>
+    <string name="keys_loading">Se încarcă fișierul de chei…</string>
+    <string name="keys_not_keydb">Acest fișier nu este un fișier de chei AACS (KEYDB.cfg) și nici o arhivă zip care conține unul.</string>
+    <string name="keys_unreadable">Fișierul nu a putut fi citit.</string>
+    <string name="keys_no_picker">Acest dispozitiv nu are un selector de fișiere pentru alegerea fișierului de chei.</string>
+    <string name="keys_none">Niciunul</string>
+    <string name="keys_load">Încărcați o versiune nouă</string>
+    <string name="cancel">Anulare</string>
+    <string name="previous_track">Piesa anterioară</string>
+    <string name="next_track">Piesa următoare</string>
+    <string name="shuffle">Redare aleatorie</string>
+    <string name="repeat">Repetare</string>
+    <string name="previous_chapter">Capitolul anterior</string>
+    <string name="next_chapter">Capitolul următor</string>
+    <string name="disc_menu">Meniu</string>
+    <string name="fill_screen">Umplere ecran</string>
+    <string name="now_playing">Se redă acum</string>
+    <string name="tracks_list">Piese</string>
+    <string name="seek_bar">Poziție</string>
+    <string name="chapter_n_of">Capitolul %1$d din %2$d</string>
+    <plurals name="tracks_count">
+        <item quantity="one">%1$d piesă</item>
+        <item quantity="few">%1$d piese</item>
+        <item quantity="other">%1$d de piese</item>
+    </plurals>
+    <string name="track_n_of">Piesa %1$d din %2$d</string>
+
+    <!-- Options -->
+    <string name="options_title">Opțiuni</string>
+    <string name="options_interface">Interfață</string>
+    <string name="options_playback">Redare</string>
+    <string name="options_covers">Coperți și afișe</string>
+    <string name="options_about">Despre</string>
+    <string name="options_language">Limba interfeței</string>
+    <string name="options_language_short">Limbă</string>
+    <string name="options_theme">Temă</string>
+    <string name="options_check_updates">Verifică dacă există o versiune nouă</string>
+    <string name="theme_dark">Întunecată</string>
+    <string name="theme_light">Luminoasă</string>
+    <string name="theme_system">Implicită a sistemului</string>
+    <string name="language_system">Implicită a sistemului</string>
+    <string name="options_tracks">Piste implicite</string>
+    <string name="options_playback_tracks">Redare — piste implicite</string>
+    <string name="options_hw">Decodare hardware</string>
+    <string name="options_playback_hw">Redare — decodare hardware</string>
+    <string name="options_drive">Unitate</string>
+    <string name="options_playback_drive">Redare — unitate</string>
+    <string name="options_limit_speed">Limitează viteza unității</string>
+    <string name="options_limit_speed_detail">Poate reduce zgomotul și puterea necesară unității; încărcarea poate fi mai lentă</string>
+    <string name="options_other">Ecranul de redare</string>
+    <string name="options_playback_other">Redare — ecranul de redare</string>
+    <string name="options_clock">Afișează ora pe ecranul de redare video</string>
+    <string name="options_menu_arrows">Afișează săgeți de navigare în meniurile DVD și Blu-ray</string>
+    <string name="options_playback_bluray">Redare — Blu-ray</string>
+    <string name="options_hw_hint">Dezactivați dacă imaginea sacadează sau prezintă defecte cu acest format video.</string>
+    <string name="options_hw_mpeg_detail">VCD, SVCD, DVD, meniuri Blu-ray</string>
+    <string name="options_audio_language">Limba audio</string>
+    <string name="options_no_subs_same">Fără subtitrări când sunetul este în limba interfeței</string>
+    <string name="pref_original_language">Versiunea originală</string>
+
+    <!-- Options: covers and posters -->
+    <string name="options_covers_section">Coperți și afișe</string>
+    <string name="options_online">Căutare online</string>
+    <string name="lookup_albums">Coperțile și titlurile albumelor</string>
+    <string name="lookup_albums_detail">Căutate pe MusicBrainz</string>
+    <string name="lookup_films">Afișele și titlurile filmelor</string>
+    <string name="lookup_films_detail">Căutate pe TMDB</string>
+    <string name="tmdb_key">Cheie API TMDB</string>
+    <string name="tmdb_key_hint">Cheia este gratuită: creați un cont pe themoviedb.org, apoi obțineți cheia API din setările contului.</string>
+    <string name="key_none">Nicio cheie</string>
+    <string name="key_checking">Se verifică…</string>
+    <string name="key_valid">Cheie validă</string>
+    <string name="key_refused">Cheie respinsă</string>
+    <string name="key_unverified">Nu s-a putut verifica</string>
+    <string name="key_save">Salvare</string>
+    <string name="key_delete">Ștergeți cheia</string>
+    <string name="key_field">Cheie API</string>
+
+    <!-- Options: about -->
+    <string name="about_version">Versiunea %1$s · Licența %2$s</string>
+    <string name="about_licence">Licență</string>
+    <string name="about_libraries">Biblioteci utilizate</string>
+    <string name="about_other_libraries">Alte biblioteci</string>
+    <string name="about_metadata">Metadate</string>
+    <string name="about_disclaimer">Această aplicație folosește API-urile TMDB și MusicBrainz, dar nu este aprobată sau certificată de TMDB sau MusicBrainz.</string>
+    <string name="about_in_libvlc">Incluse în libvlc %1$s</string>
+    <string name="about_in_app">Incluse în aplicație</string>
+    <string name="lic_or_later">%1$s sau ulterioară</string>
+    <string name="lic_named">Licența %1$s</string>
+    <string name="lic_bsd">BSD cu %1$d clauze</string>
+    <string name="lic_either">%1$s sau %2$s</string>
+
+    <!-- Data discs -->
+    <string name="data_hide_unreadable">Ascunde fișierele incompatibile</string>
+    <string name="data_play_folder">Redă tot dosarul</string>
+    <string name="data_parent">Dosarul părinte</string>
+    <string name="data_unreadable">Nu poate fi redat</string>
+    <string name="data_loading">Se citește dosarul…</string>
+    <string name="data_failed">Acest dosar nu a putut fi citit</string>
+    <string name="data_retry">Încercați din nou</string>
+    <string name="data_empty">Acest dosar este gol</string>
+    <string name="data_nothing_playable">Niciun fișier compatibil în acest dosar</string>
+</resources>

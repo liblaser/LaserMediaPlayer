@@ -1,0 +1,218 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+
+    <string name="settings">Definições</string>
+    <string name="refresh">Atualizar</string>
+    <string name="update_available">Versão %1$s disponível</string>
+    <string name="back">Voltar</string>
+
+    <!-- States without a disc -->
+    <string name="state_identifying">A identificar o disco…</string>
+    <string name="state_identifying_hint">Isto pode demorar alguns segundos, mais com um Blu-ray.</string>
+    <string name="state_probing">A identificar um dispositivo USB…</string>
+    <string name="state_no_drive">Nenhuma unidade detetada</string>
+    <string name="state_no_drive_hint">Ligue uma unidade de CD, DVD ou Blu-ray USB. Num telemóvel, utilize um adaptador OTG e verifique se a unidade tem alimentação.</string>
+    <string name="state_no_disc">Nenhum disco legível</string>
+    <string name="state_no_disc_hint">Insira um CD, um DVD ou um Blu-ray.</string>
+    <string name="state_tray_open">Gaveta aberta</string>
+    <string name="state_tray_open_hint">Insira um disco e feche a gaveta.</string>
+    <string name="state_not_responding">Disco não identificado</string>
+    <string name="state_not_responding_hint">A unidade não respondeu a tempo.</string>
+    <string name="state_waking">A unidade está a sair do modo de suspensão</string>
+    <string name="state_waking_hint">O disco será identificado assim que a unidade responder.</string>
+    <string name="state_permission">O acesso à unidade foi recusado</string>
+    <string name="state_permission_hint">Permita o acesso para ler os discos desta unidade.</string>
+    <string name="allow_access">Permitir o acesso</string>
+
+    <!-- Disc kinds -->
+    <string name="kind_cd">CD de áudio</string>
+    <string name="kind_dvd" tools:ignore="Typos">DVD-Video</string>
+    <string name="kind_dvda">DVD-Audio</string>
+    <string name="kind_bd">Blu-ray</string>
+    <string name="kind_vcd" tools:ignore="Typos">Video CD</string>
+    <string name="kind_data">Disco de dados</string>
+    <string name="drive_empty">Vazia</string>
+    <string name="drive_identifying">A identificar…</string>
+    <string name="drive_not_responding">Não responde</string>
+    <string name="drive_waking">A sair da suspensão…</string>
+    <string name="drive_tray_open">Gaveta aberta</string>
+
+    <!-- Play buttons -->
+    <string name="play">Reproduzir</string>
+    <string name="resume_at">Retomar em %1$s</string>
+    <string name="play_from_start">Reproduzir desde o início</string>
+    <string name="play_with_menus">Reproduzir com menus</string>
+    <!-- The heading over the tracks and the buttons playing without the menus. -->
+    <string name="without_menus_heading">Sem os menus do disco</string>
+    <string name="with_menus_heading">Com os menus do disco</string>
+    <!-- The warnings over a disc's tracks: a DVD with decoys; a DVD the drive's
+         region forbids - its regions (count, then the list), the drive's - until
+         its keys are cached; a Blu-ray's menus in Java, until converted. -->
+    <string name="warning_decoys">Disco protegido</string>
+    <string name="warning_decoys_detail">recomenda-se reproduzir com os menus</string>
+    <plurals name="warning_region">
+        <item quantity="one">Disco de região %2$s</item>
+        <item quantity="many">Disco de regiões %2$s</item>
+        <item quantity="other">Disco de regiões %2$s</item>
+    </plurals>
+    <string name="warning_region_detail">unidade definida para a região %1$s, o primeiro arranque será mais demorado</string>
+    <string name="warning_menus">Primeira reprodução com os menus</string>
+    <string name="warning_menus_detail">o arranque será mais demorado</string>
+    <string name="video_part_heading">Parte de vídeo</string>
+    <string name="play_audio_part">Reproduzir a parte de áudio</string>
+    <string name="play_video_part">Reproduzir a parte de vídeo</string>
+
+    <!-- Tracks -->
+    <string name="audio_track">Faixa de áudio</string>
+    <string name="subtitles">Legendas</string>
+    <string name="subtitles_off">Nenhuma</string>
+    <string name="file_track_unknown">Desconhecido</string>
+    <string name="file_track_unknown_n">Desconhecido %1$d</string>
+    <string name="version">Versão</string>
+    <string name="version_short">Versão curta</string>
+    <string name="version_long">Versão longa</string>
+    <string name="version_theatrical">Versão de cinema</string>
+    <string name="episode">Episódio</string>
+    <!-- An episode without its name: its number in its season, or on the disc. -->
+    <string name="episode_number">Episódio %1$d</string>
+    <!-- An episode: its number in its season, then its name. -->
+    <string name="episode_named">%1$d. %2$s</string>
+    <string name="track_n">Faixa %1$d</string>
+    <string name="track_numbered">%1$s (faixa %2$d)</string>
+    <string name="channels_mono">mono</string>
+    <string name="channels_stereo">estéreo</string>
+    <string name="channels_multi">multicanal</string>
+    <string name="channels_n">%1$d canais</string>
+    <string name="audio_ext_impaired">audiodescrição</string>
+    <string name="audio_ext_commentary">comentários</string>
+    <string name="audio_ext_commentary_alt">comentários alternativos</string>
+    <string name="sub_ext_large">letra grande</string>
+    <string name="sub_ext_children">para crianças</string>
+    <string name="sub_ext_captions">para surdos</string>
+    <string name="sub_ext_forced">forçadas</string>
+    <string name="sub_ext_commentary">comentários</string>
+
+    <!-- Player -->
+    <string name="player_pause">Pausa</string>
+    <string name="player_play">Reproduzir</string>
+    <string name="player_error">Não foi possível reproduzir este disco.</string>
+    <string name="player_error_aacs">Não foi possível desencriptar este Blu-ray: provavelmente, o ficheiro de chaves não contém as respetivas chaves. Pode carregar um KEYDB.cfg mais recente nas opções, em Reprodução.</string>
+    <string name="player_wait_loading">A carregar…</string>
+    <string name="player_wait_unreadable">A saltar setores ilegíveis…</string>
+    <string name="player_wait_unreadable_hint">Algumas proteções contra cópia colocam-nos no disco de propósito: a unidade demora algum tempo a desistir de cada um.</string>
+    <string name="nav_up">Para cima</string>
+    <string name="nav_down">Para baixo</string>
+    <string name="nav_left">Esquerda</string>
+    <string name="nav_right">Direita</string>
+    <string name="nav_ok">OK</string>
+    <string name="channel_stereo">Estéreo</string>
+    <string name="channel_left">Canal esquerdo</string>
+    <string name="channel_right">Canal direito</string>
+    <string name="channel_all_speakers">Em todos os altifalantes</string>
+    <string name="libaacs_missing_title">libaacs em falta</string>
+    <string name="libaacs_missing_text">Este Blu-ray está protegido e necessita da biblioteca libaacs, que não está instalada. Instale o APK da libaacs e, em seguida, reinicie o Laser Media Player.</string>
+    <string name="keys_title">Ficheiro de chaves AACS</string>
+    <string name="keys_text">Para reproduzir Blu-rays protegidos, a libaacs necessita do seu ficheiro de chaves, KEYDB.cfg. Escolha o ficheiro ou um arquivo zip que o contenha.</string>
+    <string name="keys_choose">Escolher</string>
+    <string name="keys_loading">A carregar o ficheiro de chaves…</string>
+    <string name="keys_not_keydb">Este ficheiro não é um ficheiro de chaves AACS (KEYDB.cfg) nem um arquivo zip que contenha um.</string>
+    <string name="keys_unreadable">Não foi possível ler o ficheiro.</string>
+    <string name="keys_no_picker">Este dispositivo não tem um seletor de ficheiros para escolher o ficheiro de chaves.</string>
+    <string name="keys_none">Nenhum</string>
+    <string name="keys_load">Carregar uma nova versão</string>
+    <string name="cancel">Cancelar</string>
+    <string name="previous_track">Faixa anterior</string>
+    <string name="next_track">Faixa seguinte</string>
+    <string name="shuffle">Reprodução aleatória</string>
+    <string name="repeat">Repetir</string>
+    <string name="previous_chapter">Capítulo anterior</string>
+    <string name="next_chapter">Capítulo seguinte</string>
+    <string name="disc_menu">Menu</string>
+    <string name="fill_screen">Preencher o ecrã</string>
+    <string name="now_playing">A reproduzir</string>
+    <string name="tracks_list">Faixas</string>
+    <string name="seek_bar">Posição</string>
+    <string name="chapter_n_of">Capítulo %1$d de %2$d</string>
+    <plurals name="tracks_count">
+        <item quantity="one">%1$d faixa</item>
+        <item quantity="many">%1$d de faixas</item>
+        <item quantity="other">%1$d faixas</item>
+    </plurals>
+    <string name="track_n_of">Faixa %1$d de %2$d</string>
+
+    <!-- Options -->
+    <string name="options_title">Opções</string>
+    <string name="options_interface">Interface</string>
+    <string name="options_playback">Reprodução</string>
+    <string name="options_covers">Capas e cartazes</string>
+    <string name="options_about">Acerca de</string>
+    <string name="options_language">Idioma da interface</string>
+    <string name="options_language_short">Idioma</string>
+    <string name="options_theme">Tema</string>
+    <string name="options_check_updates">Procurar uma nova versão</string>
+    <string name="theme_dark">Escuro</string>
+    <string name="theme_light">Claro</string>
+    <string name="theme_system">Predefinição do sistema</string>
+    <string name="language_system">Predefinição do sistema</string>
+    <string name="options_tracks">Faixas predefinidas</string>
+    <string name="options_playback_tracks">Reprodução — faixas predefinidas</string>
+    <string name="options_hw">Descodificação por hardware</string>
+    <string name="options_playback_hw">Reprodução — descodificação por hardware</string>
+    <string name="options_drive">Unidade</string>
+    <string name="options_playback_drive">Reprodução — unidade</string>
+    <string name="options_limit_speed">Limitar a velocidade da unidade</string>
+    <string name="options_limit_speed_detail">Pode reduzir o ruído e a potência elétrica necessária; os carregamentos podem ser mais lentos</string>
+    <string name="options_other">Ecrã de reprodução</string>
+    <string name="options_playback_other">Reprodução — ecrã de reprodução</string>
+    <string name="options_clock">Mostrar as horas no ecrã de reprodução de vídeo</string>
+    <string name="options_menu_arrows">Mostrar setas de navegação nos menus de DVD e Blu-ray</string>
+    <string name="options_playback_bluray">Reprodução — Blu-ray</string>
+    <string name="options_hw_hint">Desative se a imagem engasgar ou apresentar defeitos com este formato de vídeo.</string>
+    <string name="options_hw_mpeg_detail">VCD, SVCD, DVD, menus de Blu-ray</string>
+    <string name="options_audio_language">Idioma do áudio</string>
+    <string name="options_no_subs_same">Sem legendas quando o áudio está no idioma da interface</string>
+    <string name="pref_original_language">Idioma original</string>
+
+    <!-- Options: covers and posters -->
+    <string name="options_covers_section">Capas e cartazes</string>
+    <string name="options_online">Pesquisa online</string>
+    <string name="lookup_albums">Capas e títulos dos álbuns</string>
+    <string name="lookup_albums_detail">Pesquisados no MusicBrainz</string>
+    <string name="lookup_films">Cartazes e títulos dos filmes</string>
+    <string name="lookup_films_detail">Pesquisados no TMDB</string>
+    <string name="tmdb_key">Chave de API do TMDB</string>
+    <string name="tmdb_key_hint">A chave é gratuita: crie uma conta em themoviedb.org e, em seguida, obtenha a sua chave de API nas definições da conta.</string>
+    <string name="key_none">Nenhuma chave</string>
+    <string name="key_checking">A verificar…</string>
+    <string name="key_valid">Chave válida</string>
+    <string name="key_refused">Chave recusada</string>
+    <string name="key_unverified">Não foi possível verificar</string>
+    <string name="key_save">Guardar</string>
+    <string name="key_delete">Eliminar a chave</string>
+    <string name="key_field">Chave de API</string>
+
+    <!-- Options: about -->
+    <string name="about_version">Versão %1$s · Licença %2$s</string>
+    <string name="about_licence">Licença</string>
+    <string name="about_libraries">Bibliotecas utilizadas</string>
+    <string name="about_other_libraries">Outras bibliotecas</string>
+    <string name="about_metadata">Metadados</string>
+    <string name="about_disclaimer">Esta aplicação utiliza as API do TMDB e do MusicBrainz, mas não é aprovada nem certificada pelo TMDB ou pelo MusicBrainz.</string>
+    <string name="about_in_libvlc">Incluídas na libvlc %1$s</string>
+    <string name="about_in_app">Incluídas na aplicação</string>
+    <string name="lic_or_later">%1$s ou posterior</string>
+    <string name="lic_named">Licença %1$s</string>
+    <string name="lic_bsd">BSD de %1$d cláusulas</string>
+    <string name="lic_either">%1$s ou %2$s</string>
+
+    <!-- Data discs -->
+    <string name="data_hide_unreadable">Ocultar ficheiros incompatíveis</string>
+    <string name="data_play_folder">Reproduzir toda a pasta</string>
+    <string name="data_parent">Pasta superior</string>
+    <string name="data_unreadable">Não reproduzível</string>
+    <string name="data_loading">A ler a pasta…</string>
+    <string name="data_failed">Não foi possível ler esta pasta</string>
+    <string name="data_retry">Tentar novamente</string>
+    <string name="data_empty">Esta pasta está vazia</string>
+    <string name="data_nothing_playable">Nenhum ficheiro compatível nesta pasta</string>
+</resources>

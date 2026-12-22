@@ -6,6 +6,10 @@ XXXX-XX-XX: Version 0.2.4
         - Fix some DVDs self-selecting their first subtitle language
         - Fix some DVDs stopping right before the movie begins
         - Fix several crashes with BD-J
+    - Fix seeking into a multi-angle scene of a DVD (from FFmpeg)
+    - Keep the dubs and subtitles of every copy of a Blu-ray movie (from Kodi)
+    - Avoid copies with a picture-in-picture commentary of a Blu-ray movie (from Kodi)
+    - Add Czech, Danish, European Portuguese, Norwegian, Polish, Romanian, Russian, Swedish and Ukrainian UI translations
 
 2026-12-18: Version 0.2.3
     - Add Romanian as a possible default audio and subtitle language (issue #5)

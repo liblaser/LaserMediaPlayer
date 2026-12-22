@@ -171,7 +171,7 @@
     <string name="options_hw_mpeg_detail">VCD, SVCD, DVD, menús de Blu-ray</string>
     <string name="options_audio_language">Idioma del audio</string>
     <string name="options_no_subs_same">Sin subtítulos si el audio está en el idioma de la interfaz</string>
-    <string name="pref_original_language">Idioma original</string>
+    <string name="pref_original_language">Versión original</string>
 
     <!-- Options: covers and posters -->
     <string name="options_covers_section">Carátulas y pósteres</string>

@@ -24,13 +24,22 @@ enum class ThemeMode { SYSTEM, DARK, LIGHT }
  * each named in itself and listed in that order. */
 enum class AppLanguage(val tag: String, val nativeName: String) {
     SYSTEM("", ""),
+    CZECH("cs", "Čeština"),
+    DANISH("da", "Dansk"),
     GERMAN("de", "Deutsch"),
     ENGLISH("en", "English"),
     SPANISH("es", "Español"),
     FRENCH("fr", "Français"),
     ITALIAN("it", "Italiano"),
     DUTCH("nl", "Nederlands"),
-    PORTUGUESE("pt", "Português"),
+    NORWEGIAN("nb", "Norsk bokmål"),
+    POLISH("pl", "Polski"),
+    PORTUGUESE_BRAZIL("pt-BR", "Português (Brasil)"),
+    PORTUGUESE_PORTUGAL("pt-PT", "Português (Portugal)"),
+    ROMANIAN("ro", "Română"),
+    SWEDISH("sv", "Svenska"),
+    RUSSIAN("ru", "Русский"),
+    UKRAINIAN("uk", "Українська"),
 }
 
 /**
@@ -108,12 +117,16 @@ data class LookupSettings(
 inline fun <reified E : Enum<E>> enumOrNull(name: String?): E? =
     enumValues<E>().firstOrNull { it.name == name }
 
-/** The interface's language: the one chosen in the options, else the system's. */
+/** The interface's language: the one chosen in the options, else the system's.
+ * Android's Norwegian, "nb" (Bokmål), as "no": the code discs write, which
+ * their menus are asked for. */
 fun interfaceLocale(): Locale {
     val chosen = AppCompatDelegate.getApplicationLocales()
     val locale = if (!chosen.isEmpty) chosen[0]
                  else ConfigurationCompat.getLocales(Resources.getSystem().configuration)[0]
-    return locale ?: Locale.getDefault()
+    val found = locale ?: Locale.getDefault()
+    return if (found.language == "nb") Locale.Builder().setLocale(found).setLanguage("no").build()
+           else found
 }
 
 /**
@@ -244,13 +257,18 @@ class AppSettings(context: Context) {
         }
     }
 
-    /** The language chosen in the app, SYSTEM when there is none. */
+    /** The language chosen in the app, SYSTEM when there is none. By its
+     * whole tag, which tells the two Portuguese apart, else by its language:
+     * the "pt" kept by earlier versions was the Brazilian one. */
     val language: AppLanguage
         get() {
             val locales = AppCompatDelegate.getApplicationLocales()
             if (locales.isEmpty) return AppLanguage.SYSTEM
-            val code = locales[0]?.language
-            return AppLanguage.entries.firstOrNull { it != AppLanguage.SYSTEM && it.tag == code }
+            val locale = locales[0] ?: return AppLanguage.SYSTEM
+            val tag = locale.toLanguageTag()
+            val languages = AppLanguage.entries.filter { it != AppLanguage.SYSTEM }
+            return languages.firstOrNull { it.tag == tag }
+                ?: languages.firstOrNull { it.tag.substringBefore('-') == locale.language }
                 ?: AppLanguage.SYSTEM
         }
 

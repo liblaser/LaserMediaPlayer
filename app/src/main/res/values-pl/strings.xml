@@ -1,0 +1,221 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="settings">Ustawienia</string>
+    <string name="refresh">Odśwież</string>
+    <string name="update_available">Dostępna wersja %1$s</string>
+    <string name="back">Wstecz</string>
+
+    <!-- States without a disc -->
+    <string name="state_identifying">Rozpoznawanie płyty…</string>
+    <string name="state_identifying_hint">Może to potrwać kilka sekund, a w przypadku Blu-ray dłużej.</string>
+    <string name="state_probing">Rozpoznawanie urządzenia USB…</string>
+    <string name="state_no_drive">Nie wykryto napędu</string>
+    <string name="state_no_drive_hint">Podłącz napęd CD, DVD lub Blu-ray na USB. W telefonie użyj przejściówki OTG i upewnij się, że napęd ma zasilanie.</string>
+    <string name="state_no_disc">Brak czytelnej płyty</string>
+    <string name="state_no_disc_hint">Włóż płytę CD, DVD lub Blu-ray.</string>
+    <string name="state_tray_open">Szuflada otwarta</string>
+    <string name="state_tray_open_hint">Włóż płytę i zamknij szufladę.</string>
+    <string name="state_not_responding">Nie rozpoznano płyty</string>
+    <string name="state_not_responding_hint">Napęd nie odpowiedział na czas.</string>
+    <string name="state_waking">Napęd się wybudza</string>
+    <string name="state_waking_hint">Płyta zostanie rozpoznana, gdy tylko napęd odpowie.</string>
+    <string name="state_permission">Odmówiono dostępu do napędu</string>
+    <string name="state_permission_hint">Zezwól na dostęp, aby odczytywać płyty w tym napędzie.</string>
+    <string name="allow_access">Zezwól na dostęp</string>
+
+    <!-- Disc kinds -->
+    <string name="kind_cd">Płyta CD audio</string>
+    <string name="kind_dvd">DVD-Video</string>
+    <string name="kind_dvda">DVD-Audio</string>
+    <string name="kind_bd">Blu-ray</string>
+    <string name="kind_vcd">Video CD</string>
+    <string name="kind_data">Płyta z danymi</string>
+    <string name="drive_empty">Pusty</string>
+    <string name="drive_identifying">Rozpoznawanie…</string>
+    <string name="drive_not_responding">Nie odpowiada</string>
+    <string name="drive_waking">Wybudzanie…</string>
+    <string name="drive_tray_open">Szuflada otwarta</string>
+
+    <!-- Play buttons -->
+    <string name="play">Odtwórz</string>
+    <string name="resume_at">Wznów od %1$s</string>
+    <string name="play_from_start">Odtwórz od początku</string>
+    <string name="play_with_menus">Odtwórz z menu</string>
+    <!-- The heading over the tracks and the buttons playing without the menus. -->
+    <string name="without_menus_heading">Bez menu płyty</string>
+    <string name="with_menus_heading">Z menu płyty</string>
+    <!-- The warnings over a disc's tracks: a DVD with decoys; a DVD the drive's
+         region forbids - its regions (count, then the list), the drive's - until
+         its keys are cached; a Blu-ray's menus in Java, until converted. -->
+    <string name="warning_decoys">Płyta zabezpieczona</string>
+    <string name="warning_decoys_detail">zalecane jest odtwarzanie z menu</string>
+    <plurals name="warning_region">
+        <item quantity="one">Region płyty: %2$s</item>
+        <item quantity="few">Regiony płyty: %2$s</item>
+        <item quantity="many">Regiony płyty: %2$s</item>
+        <item quantity="other">Regiony płyty: %2$s</item>
+    </plurals>
+    <string name="warning_region_detail">napęd ustawiony na region %1$s, pierwsze uruchomienie potrwa dłużej</string>
+    <string name="warning_menus">Pierwsze odtwarzanie z menu</string>
+    <string name="warning_menus_detail">uruchomienie potrwa dłużej</string>
+    <string name="video_part_heading">Część wideo</string>
+    <string name="play_audio_part">Odtwórz część audio</string>
+    <string name="play_video_part">Odtwórz część wideo</string>
+
+    <!-- Tracks -->
+    <string name="audio_track">Ścieżka dźwiękowa</string>
+    <string name="subtitles">Napisy</string>
+    <string name="subtitles_off">Brak</string>
+    <string name="file_track_unknown">Nieznany</string>
+    <string name="file_track_unknown_n">Nieznany %1$d</string>
+    <string name="version">Wersja</string>
+    <string name="version_short">Wersja krótka</string>
+    <string name="version_long">Wersja długa</string>
+    <string name="version_theatrical">Wersja kinowa</string>
+    <string name="episode">Odcinek</string>
+    <!-- An episode without its name: its number in its season, or on the disc. -->
+    <string name="episode_number">Odcinek %1$d</string>
+    <!-- An episode: its number in its season, then its name. -->
+    <string name="episode_named">%1$d. %2$s</string>
+    <string name="track_n">Ścieżka %1$d</string>
+    <string name="track_numbered">%1$s (ścieżka %2$d)</string>
+    <string name="channels_mono">mono</string>
+    <string name="channels_stereo">stereo</string>
+    <string name="channels_multi">wielokanałowy</string>
+    <!-- Never 1: one channel is "mono". -->
+    <string name="channels_n" tools:ignore="PluralsCandidate">kanały: %1$d</string>
+    <string name="audio_ext_impaired">audiodeskrypcja</string>
+    <string name="audio_ext_commentary">komentarz</string>
+    <string name="audio_ext_commentary_alt">inny komentarz</string>
+    <string name="sub_ext_large">duże litery</string>
+    <string name="sub_ext_children">dla dzieci</string>
+    <string name="sub_ext_captions">dla niesłyszących</string>
+    <string name="sub_ext_forced">wymuszone</string>
+    <string name="sub_ext_commentary">komentarz</string>
+
+    <!-- Player -->
+    <string name="player_pause">Wstrzymaj</string>
+    <string name="player_play">Odtwórz</string>
+    <string name="player_error">Nie udało się odtworzyć tej płyty.</string>
+    <string name="player_error_aacs">Nie udało się odszyfrować tej płyty Blu-ray: plik kluczy prawdopodobnie nie zawiera jej kluczy. Nowszy plik KEYDB.cfg można wczytać w opcjach, w sekcji Odtwarzanie.</string>
+    <!-- The video player waiting for its first picture: what for, when known. -->
+    <string name="player_wait_loading">Wczytywanie…</string>
+    <string name="player_wait_unreadable">Pomijanie nieczytelnych sektorów…</string>
+    <string name="player_wait_unreadable_hint">Niektóre zabezpieczenia przed kopiowaniem celowo umieszczają je na płycie: napęd potrzebuje chwili, aby zrezygnować z odczytu każdego z nich.</string>
+    <string name="nav_up">W górę</string>
+    <string name="nav_down">W dół</string>
+    <string name="nav_left">W lewo</string>
+    <string name="nav_right">W prawo</string>
+    <string name="nav_ok">OK</string>
+    <string name="channel_stereo">Stereo</string>
+    <string name="channel_left">Lewy kanał</string>
+    <string name="channel_right">Prawy kanał</string>
+    <string name="channel_all_speakers">We wszystkich głośnikach</string>
+    <string name="libaacs_missing_title">Brak biblioteki libaacs</string>
+    <string name="libaacs_missing_text">Ta płyta Blu-ray jest zabezpieczona i wymaga biblioteki libaacs, która nie jest zainstalowana. Zainstaluj plik APK libaacs, a następnie uruchom ponownie Laser Media Player.</string>
+    <string name="keys_title">Plik kluczy AACS</string>
+    <string name="keys_text">Aby odtwarzać zabezpieczone płyty Blu-ray, libaacs potrzebuje swojego pliku kluczy, KEYDB.cfg. Wybierz ten plik lub zawierające go archiwum zip.</string>
+    <string name="keys_choose">Wybierz</string>
+    <string name="keys_loading">Wczytywanie pliku kluczy…</string>
+    <string name="keys_not_keydb">Ten plik nie jest plikiem kluczy AACS (KEYDB.cfg) ani zawierającym go archiwum zip.</string>
+    <string name="keys_unreadable">Nie udało się odczytać pliku.</string>
+    <string name="keys_no_picker">To urządzenie nie ma selektora plików, w którym można wybrać plik kluczy.</string>
+    <string name="keys_none">Brak</string>
+    <string name="keys_load">Wczytaj nową wersję</string>
+    <string name="cancel">Anuluj</string>
+    <string name="previous_track">Poprzedni utwór</string>
+    <string name="next_track">Następny utwór</string>
+    <string name="shuffle">Odtwarzanie losowe</string>
+    <string name="repeat">Powtarzaj</string>
+    <string name="previous_chapter">Poprzedni rozdział</string>
+    <string name="next_chapter">Następny rozdział</string>
+    <string name="disc_menu">Menu</string>
+    <string name="fill_screen">Wypełnij ekran</string>
+    <string name="now_playing">Teraz odtwarzane</string>
+    <string name="tracks_list">Utwory</string>
+    <string name="seek_bar">Pozycja</string>
+    <string name="chapter_n_of">Rozdział %1$d z %2$d</string>
+    <plurals name="tracks_count">
+        <item quantity="one">%1$d utwór</item>
+        <item quantity="few">%1$d utwory</item>
+        <item quantity="many">%1$d utworów</item>
+        <item quantity="other">%1$d utworu</item>
+    </plurals>
+    <string name="track_n_of">Utwór %1$d z %2$d</string>
+
+    <!-- Options -->
+    <string name="options_title">Opcje</string>
+    <string name="options_interface">Interfejs</string>
+    <string name="options_playback">Odtwarzanie</string>
+    <string name="options_covers">Okładki i plakaty</string>
+    <string name="options_about">O aplikacji</string>
+    <string name="options_language">Język interfejsu</string>
+    <string name="options_language_short">Język</string>
+    <string name="options_theme">Motyw</string>
+    <string name="options_check_updates">Sprawdzaj dostępność nowej wersji</string>
+    <string name="theme_dark">Ciemny</string>
+    <string name="theme_light">Jasny</string>
+    <string name="theme_system">Domyślny systemu</string>
+    <string name="language_system">Domyślny systemu</string>
+    <string name="options_tracks">Domyślne ścieżki</string>
+    <string name="options_playback_tracks">Odtwarzanie — domyślne ścieżki</string>
+    <string name="options_hw">Dekodowanie sprzętowe</string>
+    <string name="options_playback_hw">Odtwarzanie — dekodowanie sprzętowe</string>
+    <string name="options_drive">Napęd</string>
+    <string name="options_playback_drive">Odtwarzanie — napęd</string>
+    <string name="options_limit_speed">Ogranicz prędkość napędu</string>
+    <string name="options_limit_speed_detail">Może zmniejszyć hałas i pobór mocy napędu; wczytywanie może być wolniejsze</string>
+    <string name="options_other">Ekran odtwarzania</string>
+    <string name="options_playback_other">Odtwarzanie — ekran odtwarzania</string>
+    <string name="options_clock">Pokazuj godzinę na ekranie odtwarzania wideo</string>
+    <string name="options_menu_arrows">Pokazuj strzałki nawigacji w menu DVD i Blu-ray</string>
+    <string name="options_playback_bluray">Odtwarzanie — Blu-ray</string>
+    <string name="options_hw_hint">Wyłącz, jeśli obraz się zacina lub ma defekty w tym formacie wideo.</string>
+    <string name="options_hw_mpeg_detail">VCD, SVCD, DVD, menu Blu-ray</string>
+    <string name="options_audio_language">Język dźwięku</string>
+    <string name="options_no_subs_same">Bez napisów, gdy dźwięk jest w języku interfejsu</string>
+    <string name="pref_original_language">Wersja oryginalna</string>
+
+    <!-- Options: covers and posters -->
+    <string name="options_covers_section">Okładki i plakaty</string>
+    <string name="options_online">Wyszukiwanie w internecie</string>
+    <string name="lookup_albums">Okładki i tytuły albumów</string>
+    <string name="lookup_albums_detail">Wyszukiwane w MusicBrainz</string>
+    <string name="lookup_films">Plakaty i tytuły filmów</string>
+    <string name="lookup_films_detail">Wyszukiwane w TMDB</string>
+    <string name="tmdb_key">Klucz API TMDB</string>
+    <string name="tmdb_key_hint">Klucz jest bezpłatny: utwórz konto na themoviedb.org, a następnie pobierz swój klucz API w ustawieniach konta.</string>
+    <string name="key_none">Brak klucza</string>
+    <string name="key_checking">Sprawdzanie…</string>
+    <string name="key_valid">Klucz prawidłowy</string>
+    <string name="key_refused">Klucz odrzucony</string>
+    <string name="key_unverified">Nie udało się sprawdzić</string>
+    <string name="key_save">Zapisz</string>
+    <string name="key_delete">Usuń klucz</string>
+    <string name="key_field">Klucz API</string>
+
+    <!-- Options: about -->
+    <string name="about_version">Wersja %1$s · Licencja %2$s</string>
+    <string name="about_licence">Licencja</string>
+    <string name="about_libraries">Użyte biblioteki</string>
+    <string name="about_other_libraries">Inne biblioteki</string>
+    <string name="about_metadata">Metadane</string>
+    <string name="about_disclaimer">Ta aplikacja korzysta z interfejsów API TMDB i MusicBrainz, ale nie jest zatwierdzona ani certyfikowana przez TMDB ani MusicBrainz.</string>
+    <string name="about_in_libvlc">Zawarte w libvlc %1$s</string>
+    <string name="about_in_app">Zawarte w aplikacji</string>
+    <string name="lic_or_later">%1$s lub nowsza</string>
+    <string name="lic_named">Licencja %1$s</string>
+    <string name="lic_bsd">BSD (klauzule: %1$d)</string>
+    <string name="lic_either">%1$s lub %2$s</string>
+
+    <!-- Data discs -->
+    <string name="data_hide_unreadable">Ukryj niezgodne pliki</string>
+    <string name="data_play_folder">Odtwórz cały folder</string>
+    <string name="data_parent">Folder nadrzędny</string>
+    <string name="data_unreadable">Nie można odtworzyć</string>
+    <string name="data_loading">Odczytywanie folderu…</string>
+    <string name="data_failed">Nie udało się odczytać folderu</string>
+    <string name="data_retry">Spróbuj ponownie</string>
+    <string name="data_empty">Ten folder jest pusty</string>
+    <string name="data_nothing_playable">Brak zgodnych plików w tym folderze</string>
+</resources>

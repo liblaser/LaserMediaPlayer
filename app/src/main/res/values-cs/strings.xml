@@ -1,0 +1,221 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="settings">Nastavení</string>
+    <string name="refresh">Obnovit</string>
+    <string name="update_available">Je dostupná verze %1$s</string>
+    <string name="back">Zpět</string>
+
+    <!-- States without a disc -->
+    <string name="state_identifying">Rozpoznávání disku…</string>
+    <string name="state_identifying_hint">Může to trvat několik sekund, u Blu-ray déle.</string>
+    <string name="state_probing">Rozpoznávání zařízení USB…</string>
+    <string name="state_no_drive">Nebyla nalezena žádná mechanika</string>
+    <string name="state_no_drive_hint">Připojte mechaniku CD, DVD nebo Blu-ray přes USB. U telefonu použijte adaptér OTG a ujistěte se, že je mechanika napájena.</string>
+    <string name="state_no_disc">Žádný čitelný disk</string>
+    <string name="state_no_disc_hint">Vložte CD, DVD nebo Blu-ray.</string>
+    <string name="state_tray_open">Zásuvka je otevřená</string>
+    <string name="state_tray_open_hint">Vložte disk a zavřete zásuvku.</string>
+    <string name="state_not_responding">Disk nebyl rozpoznán</string>
+    <string name="state_not_responding_hint">Mechanika neodpověděla včas.</string>
+    <string name="state_waking">Mechanika se probouzí</string>
+    <string name="state_waking_hint">Disk bude rozpoznán, jakmile mechanika odpoví.</string>
+    <string name="state_permission">Přístup k mechanice byl odepřen</string>
+    <string name="state_permission_hint">Povolte přístup, aby bylo možné číst disky v této mechanice.</string>
+    <string name="allow_access">Povolit přístup</string>
+
+    <!-- Disc kinds -->
+    <string name="kind_cd">Zvukové CD</string>
+    <string name="kind_dvd">DVD-Video</string>
+    <string name="kind_dvda">DVD-Audio</string>
+    <string name="kind_bd">Blu-ray</string>
+    <string name="kind_vcd">Video CD</string>
+    <string name="kind_data">Datový disk</string>
+    <string name="drive_empty">Prázdná</string>
+    <string name="drive_identifying">Rozpoznávání…</string>
+    <string name="drive_not_responding">Neodpovídá</string>
+    <string name="drive_waking">Probouzí se…</string>
+    <string name="drive_tray_open">Zásuvka otevřená</string>
+
+    <!-- Play buttons -->
+    <string name="play">Přehrát</string>
+    <string name="resume_at">Pokračovat od %1$s</string>
+    <string name="play_from_start">Přehrát od začátku</string>
+    <string name="play_with_menus">Přehrát s nabídkami</string>
+    <!-- The heading over the tracks and the buttons playing without the menus. -->
+    <string name="without_menus_heading">Bez nabídek disku</string>
+    <string name="with_menus_heading">S nabídkami disku</string>
+    <!-- The warnings over a disc's tracks: a DVD with decoys; a DVD the drive's
+         region forbids - its regions (count, then the list), the drive's - until
+         its keys are cached; a Blu-ray's menus in Java, until converted. -->
+    <string name="warning_decoys">Chráněný disk</string>
+    <string name="warning_decoys_detail">doporučuje se přehrávání s nabídkami</string>
+    <plurals name="warning_region">
+        <item quantity="one">Region disku: %2$s</item>
+        <item quantity="few">Regiony disku: %2$s</item>
+        <item quantity="many">Regiony disku: %2$s</item>
+        <item quantity="other">Regiony disku: %2$s</item>
+    </plurals>
+    <string name="warning_region_detail">mechanika je nastavena na region %1$s, první spuštění potrvá déle</string>
+    <string name="warning_menus">První přehrávání s nabídkami</string>
+    <string name="warning_menus_detail">spuštění potrvá déle</string>
+    <string name="video_part_heading">Obrazová část</string>
+    <string name="play_audio_part">Přehrát zvukovou část</string>
+    <string name="play_video_part">Přehrát obrazovou část</string>
+
+    <!-- Tracks -->
+    <string name="audio_track">Zvuková stopa</string>
+    <string name="subtitles">Titulky</string>
+    <string name="subtitles_off">Žádné</string>
+    <string name="file_track_unknown">Neznámý</string>
+    <string name="file_track_unknown_n">Neznámý %1$d</string>
+    <string name="version">Verze</string>
+    <string name="version_short">Krátká verze</string>
+    <string name="version_long">Dlouhá verze</string>
+    <string name="version_theatrical">Kinoverze</string>
+    <string name="episode">Epizoda</string>
+    <!-- An episode without its name: its number in its season, or on the disc. -->
+    <string name="episode_number">Epizoda %1$d</string>
+    <!-- An episode: its number in its season, then its name. -->
+    <string name="episode_named">%1$d. %2$s</string>
+    <string name="track_n">Stopa %1$d</string>
+    <string name="track_numbered">%1$s (stopa %2$d)</string>
+    <string name="channels_mono">mono</string>
+    <string name="channels_stereo">stereo</string>
+    <string name="channels_multi">vícekanálový</string>
+    <!-- Never 1: one channel is "mono". -->
+    <string name="channels_n" tools:ignore="PluralsCandidate">kanály: %1$d</string>
+    <string name="audio_ext_impaired">zvukový popis</string>
+    <string name="audio_ext_commentary">komentář</string>
+    <string name="audio_ext_commentary_alt">jiný komentář</string>
+    <string name="sub_ext_large">velké písmo</string>
+    <string name="sub_ext_children">pro děti</string>
+    <string name="sub_ext_captions">pro neslyšící</string>
+    <string name="sub_ext_forced">vynucené</string>
+    <string name="sub_ext_commentary">komentář</string>
+
+    <!-- Player -->
+    <string name="player_pause">Pozastavit</string>
+    <string name="player_play">Přehrát</string>
+    <string name="player_error">Tento disk se nepodařilo přehrát.</string>
+    <string name="player_error_aacs">Toto Blu-ray se nepodařilo dešifrovat: soubor klíčů pro něj pravděpodobně neobsahuje klíče. Novější KEYDB.cfg můžete načíst v možnostech, v části Přehrávání.</string>
+    <!-- The video player waiting for its first picture: what for, when known. -->
+    <string name="player_wait_loading">Načítání…</string>
+    <string name="player_wait_unreadable">Přeskakování nečitelných sektorů…</string>
+    <string name="player_wait_unreadable_hint">Některé ochrany proti kopírování je na disk umisťují záměrně: mechanice chvíli trvá, než každý z nich vzdá.</string>
+    <string name="nav_up">Nahoru</string>
+    <string name="nav_down">Dolů</string>
+    <string name="nav_left">Doleva</string>
+    <string name="nav_right">Doprava</string>
+    <string name="nav_ok">OK</string>
+    <string name="channel_stereo">Stereo</string>
+    <string name="channel_left">Levý kanál</string>
+    <string name="channel_right">Pravý kanál</string>
+    <string name="channel_all_speakers">Ve všech reproduktorech</string>
+    <string name="libaacs_missing_title">Chybí knihovna libaacs</string>
+    <string name="libaacs_missing_text">Toto Blu-ray je chráněné a vyžaduje knihovnu libaacs, která není nainstalována. Nainstalujte APK libaacs a poté Laser Media Player restartujte.</string>
+    <string name="keys_title">Soubor klíčů AACS</string>
+    <string name="keys_text">K přehrávání chráněných Blu-ray potřebuje libaacs svůj soubor klíčů, KEYDB.cfg. Vyberte tento soubor nebo archiv zip, který jej obsahuje.</string>
+    <string name="keys_choose">Vybrat</string>
+    <string name="keys_loading">Načítání souboru klíčů…</string>
+    <string name="keys_not_keydb">Tento soubor není soubor klíčů AACS (KEYDB.cfg) ani archiv zip, který jej obsahuje.</string>
+    <string name="keys_unreadable">Soubor se nepodařilo přečíst.</string>
+    <string name="keys_no_picker">Toto zařízení nemá nástroj pro výběr souborů, kterým by šlo vybrat soubor klíčů.</string>
+    <string name="keys_none">Žádný</string>
+    <string name="keys_load">Načíst novou verzi</string>
+    <string name="cancel">Zrušit</string>
+    <string name="previous_track">Předchozí skladba</string>
+    <string name="next_track">Další skladba</string>
+    <string name="shuffle">Náhodné přehrávání</string>
+    <string name="repeat">Opakovat</string>
+    <string name="previous_chapter">Předchozí kapitola</string>
+    <string name="next_chapter">Další kapitola</string>
+    <string name="disc_menu">Nabídka</string>
+    <string name="fill_screen">Vyplnit obrazovku</string>
+    <string name="now_playing">Právě se přehrává</string>
+    <string name="tracks_list">Skladby</string>
+    <string name="seek_bar">Pozice</string>
+    <string name="chapter_n_of">Kapitola %1$d z %2$d</string>
+    <plurals name="tracks_count">
+        <item quantity="one">%1$d skladba</item>
+        <item quantity="few">%1$d skladby</item>
+        <item quantity="many">%1$d skladby</item>
+        <item quantity="other">%1$d skladeb</item>
+    </plurals>
+    <string name="track_n_of">Skladba %1$d z %2$d</string>
+
+    <!-- Options -->
+    <string name="options_title">Možnosti</string>
+    <string name="options_interface">Rozhraní</string>
+    <string name="options_playback">Přehrávání</string>
+    <string name="options_covers">Obaly a plakáty</string>
+    <string name="options_about">O aplikaci</string>
+    <string name="options_language">Jazyk rozhraní</string>
+    <string name="options_language_short">Jazyk</string>
+    <string name="options_theme">Motiv</string>
+    <string name="options_check_updates">Kontrolovat dostupnost nové verze</string>
+    <string name="theme_dark">Tmavý</string>
+    <string name="theme_light">Světlý</string>
+    <string name="theme_system">Podle systému</string>
+    <string name="language_system">Podle systému</string>
+    <string name="options_tracks">Výchozí stopy</string>
+    <string name="options_playback_tracks">Přehrávání — výchozí stopy</string>
+    <string name="options_hw">Hardwarové dekódování</string>
+    <string name="options_playback_hw">Přehrávání — hardwarové dekódování</string>
+    <string name="options_drive">Mechanika</string>
+    <string name="options_playback_drive">Přehrávání — mechanika</string>
+    <string name="options_limit_speed">Omezit rychlost mechaniky</string>
+    <string name="options_limit_speed_detail">Může snížit hluk a spotřebu mechaniky; načítání může být pomalejší</string>
+    <string name="options_other">Obrazovka přehrávání</string>
+    <string name="options_playback_other">Přehrávání — obrazovka přehrávání</string>
+    <string name="options_clock">Zobrazovat čas na obrazovce přehrávání videa</string>
+    <string name="options_menu_arrows">Zobrazovat navigační šipky v nabídkách DVD a Blu-ray</string>
+    <string name="options_playback_bluray">Přehrávání — Blu-ray</string>
+    <string name="options_hw_hint">Vypněte, pokud se obraz u tohoto formátu videa trhá nebo vykazuje vady.</string>
+    <string name="options_hw_mpeg_detail">VCD, SVCD, DVD, nabídky Blu-ray</string>
+    <string name="options_audio_language">Jazyk zvuku</string>
+    <string name="options_no_subs_same">Bez titulků, pokud je zvuk v jazyce rozhraní</string>
+    <string name="pref_original_language">Původní znění</string>
+
+    <!-- Options: covers and posters -->
+    <string name="options_covers_section">Obaly a plakáty</string>
+    <string name="options_online">Vyhledávání na internetu</string>
+    <string name="lookup_albums">Obaly a názvy alb</string>
+    <string name="lookup_albums_detail">Vyhledávají se na MusicBrainz</string>
+    <string name="lookup_films">Plakáty a názvy filmů</string>
+    <string name="lookup_films_detail">Vyhledávají se na TMDB</string>
+    <string name="tmdb_key">Klíč API pro TMDB</string>
+    <string name="tmdb_key_hint">Klíč je zdarma: vytvořte si účet na themoviedb.org a poté v nastavení účtu získejte svůj klíč API.</string>
+    <string name="key_none">Žádný klíč</string>
+    <string name="key_checking">Ověřování…</string>
+    <string name="key_valid">Platný klíč</string>
+    <string name="key_refused">Klíč byl odmítnut</string>
+    <string name="key_unverified">Nepodařilo se ověřit</string>
+    <string name="key_save">Uložit</string>
+    <string name="key_delete">Smazat klíč</string>
+    <string name="key_field">Klíč API</string>
+
+    <!-- Options: about -->
+    <string name="about_version">Verze %1$s · Licence %2$s</string>
+    <string name="about_licence">Licence</string>
+    <string name="about_libraries">Použité knihovny</string>
+    <string name="about_other_libraries">Další knihovny</string>
+    <string name="about_metadata">Metadata</string>
+    <string name="about_disclaimer">Tato aplikace používá rozhraní API služeb TMDB a MusicBrainz, ale není jimi schválena ani certifikována.</string>
+    <string name="about_in_libvlc">Součást libvlc %1$s</string>
+    <string name="about_in_app">Součást aplikace</string>
+    <string name="lic_or_later">%1$s nebo novější</string>
+    <string name="lic_named">Licence %1$s</string>
+    <string name="lic_bsd">BSD (počet klauzulí: %1$d)</string>
+    <string name="lic_either">%1$s nebo %2$s</string>
+
+    <!-- Data discs -->
+    <string name="data_hide_unreadable">Skrýt nekompatibilní soubory</string>
+    <string name="data_play_folder">Přehrát celou složku</string>
+    <string name="data_parent">Nadřazená složka</string>
+    <string name="data_unreadable">Nelze přehrát</string>
+    <string name="data_loading">Čtení složky…</string>
+    <string name="data_failed">Složku se nepodařilo přečíst</string>
+    <string name="data_retry">Zkusit znovu</string>
+    <string name="data_empty">Tato složka je prázdná</string>
+    <string name="data_nothing_playable">V této složce není žádný kompatibilní soubor</string>
+</resources>

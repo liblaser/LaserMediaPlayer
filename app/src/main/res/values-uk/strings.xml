@@ -1,0 +1,221 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="settings">Налаштування</string>
+    <string name="refresh">Оновити</string>
+    <string name="update_available">Доступна версія %1$s</string>
+    <string name="back">Назад</string>
+
+    <!-- States without a disc -->
+    <string name="state_identifying">Визначення диска…</string>
+    <string name="state_identifying_hint">Це може тривати кілька секунд, для Blu-ray — довше.</string>
+    <string name="state_probing">Визначення USB-пристрою…</string>
+    <string name="state_no_drive">Дисковод не виявлено</string>
+    <string name="state_no_drive_hint">Під’єднайте USB-дисковод CD, DVD або Blu-ray. На телефоні скористайтеся адаптером OTG і переконайтеся, що дисковод має живлення.</string>
+    <string name="state_no_disc">Немає придатного для читання диска</string>
+    <string name="state_no_disc_hint">Вставте CD, DVD або Blu-ray.</string>
+    <string name="state_tray_open">Лоток відкрито</string>
+    <string name="state_tray_open_hint">Вставте диск і закрийте лоток.</string>
+    <string name="state_not_responding">Диск не визначено</string>
+    <string name="state_not_responding_hint">Дисковод не відповів вчасно.</string>
+    <string name="state_waking">Дисковод виходить із режиму сну</string>
+    <string name="state_waking_hint">Диск буде визначено, щойно дисковод відповість.</string>
+    <string name="state_permission">У доступі до дисковода відмовлено</string>
+    <string name="state_permission_hint">Надайте доступ, щоб читати диски в цьому дисководі.</string>
+    <string name="allow_access">Надати доступ</string>
+
+    <!-- Disc kinds -->
+    <string name="kind_cd">Аудіо-CD</string>
+    <string name="kind_dvd">DVD-Video</string>
+    <string name="kind_dvda">DVD-Audio</string>
+    <string name="kind_bd">Blu-ray</string>
+    <string name="kind_vcd">Video CD</string>
+    <string name="kind_data">Диск із даними</string>
+    <string name="drive_empty">Порожній</string>
+    <string name="drive_identifying">Визначення…</string>
+    <string name="drive_not_responding">Не відповідає</string>
+    <string name="drive_waking">Вихід зі сну…</string>
+    <string name="drive_tray_open">Лоток відкрито</string>
+
+    <!-- Play buttons -->
+    <string name="play">Відтворити</string>
+    <string name="resume_at">Продовжити з %1$s</string>
+    <string name="play_from_start">Відтворити з початку</string>
+    <string name="play_with_menus">Відтворити з меню</string>
+    <!-- The heading over the tracks and the buttons playing without the menus. -->
+    <string name="without_menus_heading">Без меню диска</string>
+    <string name="with_menus_heading">З меню диска</string>
+    <!-- The warnings over a disc's tracks: a DVD with decoys; a DVD the drive's
+         region forbids - its regions (count, then the list), the drive's - until
+         its keys are cached; a Blu-ray's menus in Java, until converted. -->
+    <string name="warning_decoys">Захищений диск</string>
+    <string name="warning_decoys_detail">рекомендовано відтворення з меню</string>
+    <plurals name="warning_region" tools:ignore="ImpliedQuantity">
+        <item quantity="one">Регіон диска: %2$s</item>
+        <item quantity="few">Регіони диска: %2$s</item>
+        <item quantity="many">Регіони диска: %2$s</item>
+        <item quantity="other">Регіони диска: %2$s</item>
+    </plurals>
+    <string name="warning_region_detail">дисковод налаштовано на регіон %1$s, перший запуск триватиме довше</string>
+    <string name="warning_menus">Перше відтворення з меню</string>
+    <string name="warning_menus_detail">запуск триватиме довше</string>
+    <string name="video_part_heading">Відеочастина</string>
+    <string name="play_audio_part">Відтворити аудіочастину</string>
+    <string name="play_video_part">Відтворити відеочастину</string>
+
+    <!-- Tracks -->
+    <string name="audio_track">Звукова доріжка</string>
+    <string name="subtitles">Субтитри</string>
+    <string name="subtitles_off">Немає</string>
+    <string name="file_track_unknown">Невідомо</string>
+    <string name="file_track_unknown_n">Невідомо %1$d</string>
+    <string name="version">Версія</string>
+    <string name="version_short">Коротка версія</string>
+    <string name="version_long">Довга версія</string>
+    <string name="version_theatrical">Кінотеатральна версія</string>
+    <string name="episode">Серія</string>
+    <!-- An episode without its name: its number in its season, or on the disc. -->
+    <string name="episode_number">Серія %1$d</string>
+    <!-- An episode: its number in its season, then its name. -->
+    <string name="episode_named">%1$d. %2$s</string>
+    <string name="track_n">Доріжка %1$d</string>
+    <string name="track_numbered">%1$s (доріжка %2$d)</string>
+    <string name="channels_mono">моно</string>
+    <string name="channels_stereo">стерео</string>
+    <string name="channels_multi">багатоканальний</string>
+    <!-- Never 1: one channel is "mono". -->
+    <string name="channels_n" tools:ignore="PluralsCandidate">каналів: %1$d</string>
+    <string name="audio_ext_impaired">аудіодискрипція</string>
+    <string name="audio_ext_commentary">коментарі</string>
+    <string name="audio_ext_commentary_alt">інші коментарі</string>
+    <string name="sub_ext_large">великий шрифт</string>
+    <string name="sub_ext_children">для дітей</string>
+    <string name="sub_ext_captions">для людей із порушеннями слуху</string>
+    <string name="sub_ext_forced">форсовані</string>
+    <string name="sub_ext_commentary">коментарі</string>
+
+    <!-- Player -->
+    <string name="player_pause">Пауза</string>
+    <string name="player_play">Відтворити</string>
+    <string name="player_error">Не вдалося відтворити цей диск.</string>
+    <string name="player_error_aacs">Не вдалося розшифрувати цей Blu-ray: імовірно, у файлі ключів немає ключів для нього. Новіший KEYDB.cfg можна завантажити в параметрах, у розділі «Відтворення».</string>
+    <!-- The video player waiting for its first picture: what for, when known. -->
+    <string name="player_wait_loading">Завантаження…</string>
+    <string name="player_wait_unreadable">Пропуск нечитабельних секторів…</string>
+    <string name="player_wait_unreadable_hint">Деякі системи захисту від копіювання навмисно розміщують їх на диску: дисководу потрібен час, щоб відмовитися від читання кожного.</string>
+    <string name="nav_up">Вгору</string>
+    <string name="nav_down">Вниз</string>
+    <string name="nav_left">Ліворуч</string>
+    <string name="nav_right">Праворуч</string>
+    <string name="nav_ok">OK</string>
+    <string name="channel_stereo">Стерео</string>
+    <string name="channel_left">Лівий канал</string>
+    <string name="channel_right">Правий канал</string>
+    <string name="channel_all_speakers">В усіх динаміках</string>
+    <string name="libaacs_missing_title">Бібліотека libaacs відсутня</string>
+    <string name="libaacs_missing_text">Цей Blu-ray захищений, і для нього потрібна бібліотека libaacs, яку не встановлено. Установіть APK libaacs, а потім перезапустіть Laser Media Player.</string>
+    <string name="keys_title">Файл ключів AACS</string>
+    <string name="keys_text">Для відтворення захищених Blu-ray бібліотеці libaacs потрібен файл ключів KEYDB.cfg. Виберіть цей файл або архів zip, що його містить.</string>
+    <string name="keys_choose">Вибрати</string>
+    <string name="keys_loading">Завантаження файлу ключів…</string>
+    <string name="keys_not_keydb">Це не файл ключів AACS (KEYDB.cfg) і не архів zip, що його містить.</string>
+    <string name="keys_unreadable">Не вдалося прочитати файл.</string>
+    <string name="keys_no_picker">На цьому пристрої немає засобу вибору файлів, щоб указати файл ключів.</string>
+    <string name="keys_none">Немає</string>
+    <string name="keys_load">Завантажити нову версію</string>
+    <string name="cancel">Скасувати</string>
+    <string name="previous_track">Попередня доріжка</string>
+    <string name="next_track">Наступна доріжка</string>
+    <string name="shuffle">У випадковому порядку</string>
+    <string name="repeat">Повторювати</string>
+    <string name="previous_chapter">Попередній розділ</string>
+    <string name="next_chapter">Наступний розділ</string>
+    <string name="disc_menu">Меню</string>
+    <string name="fill_screen">На весь екран</string>
+    <string name="now_playing">Зараз відтворюється</string>
+    <string name="tracks_list">Доріжки</string>
+    <string name="seek_bar">Позиція</string>
+    <string name="chapter_n_of">Розділ %1$d із %2$d</string>
+    <plurals name="tracks_count">
+        <item quantity="one">%1$d доріжка</item>
+        <item quantity="few">%1$d доріжки</item>
+        <item quantity="many">%1$d доріжок</item>
+        <item quantity="other">%1$d доріжки</item>
+    </plurals>
+    <string name="track_n_of">Доріжка %1$d із %2$d</string>
+
+    <!-- Options -->
+    <string name="options_title">Параметри</string>
+    <string name="options_interface">Інтерфейс</string>
+    <string name="options_playback">Відтворення</string>
+    <string name="options_covers">Обкладинки й постери</string>
+    <string name="options_about">Про застосунок</string>
+    <string name="options_language">Мова інтерфейсу</string>
+    <string name="options_language_short">Мова</string>
+    <string name="options_theme">Тема</string>
+    <string name="options_check_updates">Перевіряти наявність нової версії</string>
+    <string name="theme_dark">Темна</string>
+    <string name="theme_light">Світла</string>
+    <string name="theme_system">Як у системі</string>
+    <string name="language_system">Як у системі</string>
+    <string name="options_tracks">Типові доріжки</string>
+    <string name="options_playback_tracks">Відтворення — типові доріжки</string>
+    <string name="options_hw">Апаратне декодування</string>
+    <string name="options_playback_hw">Відтворення — апаратне декодування</string>
+    <string name="options_drive">Дисковод</string>
+    <string name="options_playback_drive">Відтворення — дисковод</string>
+    <string name="options_limit_speed">Обмежити швидкість дисковода</string>
+    <string name="options_limit_speed_detail">Може зменшити шум і енергоспоживання дисковода; завантаження може стати повільнішим</string>
+    <string name="options_other">Екран відтворення</string>
+    <string name="options_playback_other">Відтворення — екран відтворення</string>
+    <string name="options_clock">Показувати час на екрані відтворення відео</string>
+    <string name="options_menu_arrows">Показувати стрілки навігації в меню DVD і Blu-ray</string>
+    <string name="options_playback_bluray">Відтворення — Blu-ray</string>
+    <string name="options_hw_hint">Вимкніть, якщо з цим відеоформатом зображення смикається або має дефекти.</string>
+    <string name="options_hw_mpeg_detail">VCD, SVCD, DVD, меню Blu-ray</string>
+    <string name="options_audio_language">Мова звуку</string>
+    <string name="options_no_subs_same">Без субтитрів, якщо звук мовою інтерфейсу</string>
+    <string name="pref_original_language">Мова оригіналу</string>
+
+    <!-- Options: covers and posters -->
+    <string name="options_covers_section">Обкладинки й постери</string>
+    <string name="options_online">Пошук в інтернеті</string>
+    <string name="lookup_albums">Обкладинки й назви альбомів</string>
+    <string name="lookup_albums_detail">Пошук на MusicBrainz</string>
+    <string name="lookup_films">Постери й назви фільмів</string>
+    <string name="lookup_films_detail">Пошук на TMDB</string>
+    <string name="tmdb_key">Ключ API TMDB</string>
+    <string name="tmdb_key_hint">Ключ безкоштовний: створіть обліковий запис на themoviedb.org, а потім отримайте ключ API в його налаштуваннях.</string>
+    <string name="key_none">Немає ключа</string>
+    <string name="key_checking">Перевірка…</string>
+    <string name="key_valid">Ключ дійсний</string>
+    <string name="key_refused">Ключ відхилено</string>
+    <string name="key_unverified">Не вдалося перевірити</string>
+    <string name="key_save">Зберегти</string>
+    <string name="key_delete">Видалити ключ</string>
+    <string name="key_field">Ключ API</string>
+
+    <!-- Options: about -->
+    <string name="about_version">Версія %1$s · Ліцензія %2$s</string>
+    <string name="about_licence">Ліцензія</string>
+    <string name="about_libraries">Використані бібліотеки</string>
+    <string name="about_other_libraries">Інші бібліотеки</string>
+    <string name="about_metadata">Метадані</string>
+    <string name="about_disclaimer">Цей застосунок використовує API TMDB і MusicBrainz, але не схвалений і не сертифікований TMDB або MusicBrainz.</string>
+    <string name="about_in_libvlc">У складі libvlc %1$s</string>
+    <string name="about_in_app">У складі застосунку</string>
+    <string name="lic_or_later">%1$s або новіша</string>
+    <string name="lic_named">Ліцензія %1$s</string>
+    <string name="lic_bsd">BSD (пунктів: %1$d)</string>
+    <string name="lic_either">%1$s або %2$s</string>
+
+    <!-- Data discs -->
+    <string name="data_hide_unreadable">Приховати несумісні файли</string>
+    <string name="data_play_folder">Відтворити всю папку</string>
+    <string name="data_parent">Батьківська папка</string>
+    <string name="data_unreadable">Не відтворюється</string>
+    <string name="data_loading">Читання папки…</string>
+    <string name="data_failed">Не вдалося прочитати папку</string>
+    <string name="data_retry">Спробувати ще раз</string>
+    <string name="data_empty">Папка порожня</string>
+    <string name="data_nothing_playable">У цій папці немає сумісних файлів</string>
+</resources>

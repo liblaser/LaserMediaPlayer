@@ -1,0 +1,217 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="settings">Inställningar</string>
+    <string name="refresh">Uppdatera</string>
+    <string name="update_available">Version %1$s är tillgänglig</string>
+    <string name="back">Tillbaka</string>
+
+    <!-- States without a disc -->
+    <string name="state_identifying">Identifierar skivan…</string>
+    <string name="state_identifying_hint">Det kan ta några sekunder, längre för en Blu-ray.</string>
+    <string name="state_probing">En USB-enhet identifieras…</string>
+    <string name="state_no_drive">Ingen skivenhet hittades</string>
+    <string name="state_no_drive_hint">Anslut en CD-, DVD- eller Blu-ray-enhet via USB. På en telefon använder du en OTG-adapter och ser till att enheten får ström.</string>
+    <string name="state_no_disc">Ingen läsbar skiva</string>
+    <string name="state_no_disc_hint">Sätt i en CD, DVD eller Blu-ray.</string>
+    <string name="state_tray_open">Skivfacket är öppet</string>
+    <string name="state_tray_open_hint">Lägg i en skiva och stäng skivfacket.</string>
+    <string name="state_not_responding">Skivan kunde inte identifieras</string>
+    <string name="state_not_responding_hint">Enheten svarade inte i tid.</string>
+    <string name="state_waking">Enheten vaknar ur viloläget</string>
+    <string name="state_waking_hint">Skivan identifieras så snart den svarar.</string>
+    <string name="state_permission">Åtkomst till enheten nekades</string>
+    <string name="state_permission_hint">Tillåt åtkomst för att läsa skivorna i enheten.</string>
+    <string name="allow_access">Tillåt åtkomst</string>
+
+    <!-- Disc kinds -->
+    <string name="kind_cd">Ljud-CD</string>
+    <string name="kind_dvd">DVD-Video</string>
+    <string name="kind_dvda">DVD-Audio</string>
+    <string name="kind_bd">Blu-ray</string>
+    <string name="kind_vcd">Video-CD</string>
+    <string name="kind_data">Dataskiva</string>
+    <string name="drive_empty">Tom</string>
+    <string name="drive_identifying">Identifierar…</string>
+    <string name="drive_not_responding">Svarar inte</string>
+    <string name="drive_waking">Vaknar…</string>
+    <string name="drive_tray_open">Skivfacket öppet</string>
+
+    <!-- Play buttons -->
+    <string name="play">Spela upp</string>
+    <string name="resume_at">Återuppta vid %1$s</string>
+    <string name="play_from_start">Spela upp från början</string>
+    <string name="play_with_menus">Spela upp med menyer</string>
+    <!-- The heading over the tracks and the buttons playing without the menus. -->
+    <string name="without_menus_heading">Utan skivans menyer</string>
+    <string name="with_menus_heading">Med skivans menyer</string>
+    <!-- The warnings over a disc's tracks: a DVD with decoys; a DVD the drive's
+         region forbids - its regions (count, then the list), the drive's - until
+         its keys are cached; a Blu-ray's menus in Java, until converted. -->
+    <string name="warning_decoys">Skyddad skiva</string>
+    <string name="warning_decoys_detail">uppspelning med menyerna rekommenderas</string>
+    <plurals name="warning_region">
+        <item quantity="one">Skiva med region %2$s</item>
+        <item quantity="other">Skiva med regionerna %2$s</item>
+    </plurals>
+    <string name="warning_region_detail">enheten är inställd på region %1$s, den första starten tar längre tid</string>
+    <string name="warning_menus">Första uppspelningen med menyerna</string>
+    <string name="warning_menus_detail">starten tar längre tid</string>
+    <string name="video_part_heading">Videodel</string>
+    <string name="play_audio_part">Spela upp ljuddelen</string>
+    <string name="play_video_part">Spela upp videodelen</string>
+
+    <!-- Tracks -->
+    <string name="audio_track">Ljudspår</string>
+    <string name="subtitles">Undertexter</string>
+    <string name="subtitles_off">Inga</string>
+    <string name="file_track_unknown">Okänt</string>
+    <string name="file_track_unknown_n">Okänt %1$d</string>
+    <string name="version">Version</string>
+    <string name="version_short">Kort version</string>
+    <string name="version_long">Lång version</string>
+    <string name="version_theatrical">Bioversion</string>
+    <string name="episode">Avsnitt</string>
+    <!-- An episode without its name: its number in its season, or on the disc. -->
+    <string name="episode_number">Avsnitt %1$d</string>
+    <!-- An episode: its number in its season, then its name. -->
+    <string name="episode_named">%1$d. %2$s</string>
+    <string name="track_n">Spår %1$d</string>
+    <string name="track_numbered">%1$s (spår %2$d)</string>
+    <string name="channels_mono">mono</string>
+    <string name="channels_stereo">stereo</string>
+    <string name="channels_multi">flerkanaligt</string>
+    <!-- Never 1: one channel is "mono". -->
+    <string name="channels_n" tools:ignore="PluralsCandidate">%1$d kanaler</string>
+    <string name="audio_ext_impaired">syntolkning</string>
+    <string name="audio_ext_commentary">kommentarspår</string>
+    <string name="audio_ext_commentary_alt">alternativt kommentarspår</string>
+    <string name="sub_ext_large">stor text</string>
+    <string name="sub_ext_children">för barn</string>
+    <string name="sub_ext_captions">för hörselskadade</string>
+    <string name="sub_ext_forced">tvingade</string>
+    <string name="sub_ext_commentary">kommentarer</string>
+
+    <!-- Player -->
+    <string name="player_pause">Pausa</string>
+    <string name="player_play">Spela upp</string>
+    <string name="player_error">Skivan kunde inte spelas upp.</string>
+    <string name="player_error_aacs">Blu-ray-skivan kunde inte dekrypteras: nyckelfilen saknar troligen nycklar för den. Du kan läsa in en nyare KEYDB.cfg i alternativen, under Uppspelning.</string>
+    <!-- The video player waiting for its first picture: what for, when known. -->
+    <string name="player_wait_loading">Läser in…</string>
+    <string name="player_wait_unreadable">Hoppar över oläsbara sektorer…</string>
+    <string name="player_wait_unreadable_hint">Vissa kopieringsskydd lägger dit dem med flit: det tar en stund för enheten att ge upp om var och en.</string>
+    <string name="nav_up">Upp</string>
+    <string name="nav_down">Ned</string>
+    <string name="nav_left">Vänster</string>
+    <string name="nav_right">Höger</string>
+    <string name="nav_ok">OK</string>
+    <string name="channel_stereo">Stereo</string>
+    <string name="channel_left">Vänster kanal</string>
+    <string name="channel_right">Höger kanal</string>
+    <string name="channel_all_speakers">I alla högtalare</string>
+    <string name="libaacs_missing_title">libaacs saknas</string>
+    <string name="libaacs_missing_text">Den här Blu-ray-skivan är skyddad och kräver biblioteket libaacs, som inte är installerat. Installera APK-filen för libaacs och starta sedan om Laser Media Player.</string>
+    <string name="keys_title">AACS-nyckelfil</string>
+    <string name="keys_text">För att spela upp skyddade Blu-ray-skivor behöver libaacs sin nyckelfil, KEYDB.cfg. Välj filen eller ett zip-arkiv som innehåller den.</string>
+    <string name="keys_choose">Välj</string>
+    <string name="keys_loading">Läser in nyckelfilen…</string>
+    <string name="keys_not_keydb">Filen är varken en AACS-nyckelfil (KEYDB.cfg) eller ett zip-arkiv som innehåller en.</string>
+    <string name="keys_unreadable">Filen kunde inte läsas.</string>
+    <string name="keys_no_picker">Den här enheten har ingen filväljare att välja nyckelfilen med.</string>
+    <string name="keys_none">Ingen</string>
+    <string name="keys_load">Läs in en ny version</string>
+    <string name="cancel">Avbryt</string>
+    <string name="previous_track">Föregående spår</string>
+    <string name="next_track">Nästa spår</string>
+    <string name="shuffle">Blanda</string>
+    <string name="repeat">Upprepa</string>
+    <string name="previous_chapter">Föregående kapitel</string>
+    <string name="next_chapter">Nästa kapitel</string>
+    <string name="disc_menu">Meny</string>
+    <string name="fill_screen">Fyll skärmen</string>
+    <string name="now_playing">Spelas nu</string>
+    <string name="tracks_list">Spår</string>
+    <string name="seek_bar">Position</string>
+    <string name="chapter_n_of">Kapitel %1$d av %2$d</string>
+    <plurals name="tracks_count">
+        <item quantity="one">%1$d spår</item>
+        <item quantity="other">%1$d spår</item>
+    </plurals>
+    <string name="track_n_of">Spår %1$d av %2$d</string>
+
+    <!-- Options -->
+    <string name="options_title">Alternativ</string>
+    <string name="options_interface">Gränssnitt</string>
+    <string name="options_playback">Uppspelning</string>
+    <string name="options_covers">Omslag och affischer</string>
+    <string name="options_about">Om</string>
+    <string name="options_language">Gränssnittets språk</string>
+    <string name="options_language_short">Språk</string>
+    <string name="options_theme">Tema</string>
+    <string name="options_check_updates">Sök efter en ny version</string>
+    <string name="theme_dark">Mörkt</string>
+    <string name="theme_light">Ljust</string>
+    <string name="theme_system">Systemets standard</string>
+    <string name="language_system">Systemets standard</string>
+    <string name="options_tracks">Standardspår</string>
+    <string name="options_playback_tracks">Uppspelning — standardspår</string>
+    <string name="options_hw">Hårdvaruavkodning</string>
+    <string name="options_playback_hw">Uppspelning — hårdvaruavkodning</string>
+    <string name="options_drive">Skivenhet</string>
+    <string name="options_playback_drive">Uppspelning — skivenhet</string>
+    <string name="options_limit_speed">Begränsa enhetens hastighet</string>
+    <string name="options_limit_speed_detail">Kan minska ljudet och enhetens strömbehov; inläsningen kan gå långsammare</string>
+    <string name="options_other">Uppspelningsskärm</string>
+    <string name="options_playback_other">Uppspelning — uppspelningsskärm</string>
+    <string name="options_clock">Visa klockan på videouppspelningsskärmen</string>
+    <string name="options_menu_arrows">Visa navigeringspilar i DVD- och Blu-ray-menyer</string>
+    <string name="options_playback_bluray">Uppspelning — Blu-ray</string>
+    <string name="options_hw_hint">Stäng av om bilden hackar eller visar fel med det här videoformatet.</string>
+    <string name="options_hw_mpeg_detail">VCD, SVCD, DVD, Blu-ray-menyer</string>
+    <string name="options_audio_language">Ljudspråk</string>
+    <string name="options_no_subs_same">Inga undertexter när ljudet är på gränssnittets språk</string>
+    <string name="pref_original_language">Originalspråk</string>
+
+    <!-- Options: covers and posters -->
+    <string name="options_covers_section">Omslag och affischer</string>
+    <string name="options_online">Sökning på nätet</string>
+    <string name="lookup_albums">Albumomslag och albumtitlar</string>
+    <string name="lookup_albums_detail">Hämtas från MusicBrainz</string>
+    <string name="lookup_films">Filmaffischer och filmtitlar</string>
+    <string name="lookup_films_detail">Hämtas från TMDB</string>
+    <string name="tmdb_key">API-nyckel för TMDB</string>
+    <string name="tmdb_key_hint">Nyckeln är gratis: skapa ett konto på themoviedb.org och hämta sedan din API-nyckel i kontoinställningarna.</string>
+    <string name="key_none">Ingen nyckel</string>
+    <string name="key_checking">Kontrollerar…</string>
+    <string name="key_valid">Giltig nyckel</string>
+    <string name="key_refused">Nyckeln avvisades</string>
+    <string name="key_unverified">Kunde inte kontrolleras</string>
+    <string name="key_save">Spara</string>
+    <string name="key_delete">Ta bort nyckeln</string>
+    <string name="key_field">API-nyckel</string>
+
+    <!-- Options: about -->
+    <string name="about_version">Version %1$s · Licens %2$s</string>
+    <string name="about_licence">Licens</string>
+    <string name="about_libraries">Bibliotek som används</string>
+    <string name="about_other_libraries">Andra bibliotek</string>
+    <string name="about_metadata">Metadata</string>
+    <string name="about_disclaimer">Den här appen använder API:erna från TMDB och MusicBrainz men är varken godkänd eller certifierad av TMDB eller MusicBrainz.</string>
+    <string name="about_in_libvlc">Ingår i libvlc %1$s</string>
+    <string name="about_in_app">Ingår i appen</string>
+    <string name="lic_or_later">%1$s eller senare</string>
+    <string name="lic_named">%1$s-licens</string>
+    <string name="lic_bsd">BSD med %1$d klausuler</string>
+    <string name="lic_either">%1$s eller %2$s</string>
+
+    <!-- Data discs -->
+    <string name="data_hide_unreadable">Dölj inkompatibla filer</string>
+    <string name="data_play_folder">Spela upp hela mappen</string>
+    <string name="data_parent">Överordnad mapp</string>
+    <string name="data_unreadable">Kan inte spelas upp</string>
+    <string name="data_loading">Läser mappen…</string>
+    <string name="data_failed">Mappen kunde inte läsas</string>
+    <string name="data_retry">Försök igen</string>
+    <string name="data_empty">Mappen är tom</string>
+    <string name="data_nothing_playable">Ingen kompatibel fil i mappen</string>
+</resources>
