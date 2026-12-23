@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.pierrebog.lasermediaplayer.R
 import io.github.pierrebog.lasermediaplayer.ui.FormFactor
 import io.github.pierrebog.lasermediaplayer.ui.home.DiscSpinner
@@ -300,12 +301,14 @@ private fun itemTitle(ui: PlayerUi, index: Int): String =
 /** Position in the track playing. */
 @Composable
 private fun ItemProgress(ui: PlayerUi, controller: PlayerController, size: TextUnit) {
-    val start = if (ui.byChapter) ui.chapters.getOrNull(ui.current)?.startMs ?: 0L else 0L
+    val time by controller.time.collectAsStateWithLifecycle()
+    val start = ui.itemStartMs
+    val itemTimeMs = (time - start).coerceAtLeast(0L)
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        SeekBar(ui.itemTimeMs, ui.itemLengthMs, onSeek = { controller.seekTo(start + it) },
+        SeekBar(itemTimeMs, ui.itemLengthMs, onSeek = { controller.seekTo(start + it) },
                 modifier = Modifier.fillMaxWidth())
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            OneLine(formatTime(ui.itemTimeMs), size, LaserColors.Muted)
+            OneLine(formatTime(itemTimeMs), size, LaserColors.Muted)
             if (ui.itemLengthMs > 0) OneLine(formatTime(ui.itemLengthMs), size, LaserColors.Muted)
         }
     }
@@ -324,7 +327,7 @@ private fun TrackTransport(ui: PlayerUi, controller: PlayerController, small: Dp
         Transport(
             ui.playing, controller::togglePause,
             previous = Skip(stringResource(R.string.previous_track),
-                            controller.hasPrevious(ui) || ui.itemTimeMs > RESTART_THRESHOLD_MS,
+                            canRestart(controller, ui.itemStartMs) || controller.hasPrevious(ui),
                             controller::previousItem),
             next = Skip(stringResource(R.string.next_track), controller.hasNext(ui),
                         controller::nextItem),

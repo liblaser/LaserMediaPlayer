@@ -308,19 +308,18 @@ fun StateMessage(
  */
 @Composable
 fun DiscSpinner(size: Dp) {
-    val angle = if (animationsEnabled()) {
-        val transition = rememberInfiniteTransition(label = "disc")
-        val value by transition.animateFloat(
+    val angle = if (animationsEnabled())
+        rememberInfiniteTransition(label = "disc").animateFloat(
             initialValue = 0f, targetValue = 360f,
             animationSpec = infiniteRepeatable(tween(1400, easing = LinearEasing)),
             label = "angle",
         )
-        value
-    } else 0f
+    else null
     val ring = LaserColors.Track
     val arc = LaserColors.Accent
     val hub = LaserColors.CaseEdge
-    Canvas(Modifier.size(size).graphicsLayer { rotationZ = angle }) {
+    /* Read by the layer alone: turning it neither recomposes nor redraws. */
+    Canvas(Modifier.size(size).graphicsLayer { rotationZ = angle?.value ?: 0f }) {
         val unit = this.size.width / 24f
         val stroke = Stroke(width = 0.9f * unit, cap = StrokeCap.Round)
         drawCircle(ring, radius = 10f * unit, style = stroke)

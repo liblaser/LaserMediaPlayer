@@ -38,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -573,13 +574,14 @@ private fun Titles(request: PlaybackRequest, ui: PlayerUi, titleSize: TextUnit, 
 @Composable
 private fun TimeRow(ui: PlayerUi, controller: PlayerController, size: TextUnit, color: Color,
                     below: Boolean = false, trackColor: Color = LaserColors.Track) {
-    val ticks = ui.chapters.map { it.startMs }
+    val time by controller.time.collectAsStateWithLifecycle()
+    val ticks = remember(ui.chapters) { ui.chapters.map { it.startMs } }
     if (below) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            SeekBar(ui.timeMs, ui.lengthMs, controller::seekTo, Modifier.fillMaxWidth(), ticks,
+            SeekBar(time, ui.lengthMs, controller::seekTo, Modifier.fillMaxWidth(), ticks,
                     trackColor = trackColor)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                OneLine(formatTime(ui.timeMs), size, color, tabular = true)
+                OneLine(formatTime(time), size, color, tabular = true)
                 if (ui.lengthMs > 0) OneLine(formatTime(ui.lengthMs), size, color, tabular = true)
             }
         }
@@ -589,16 +591,16 @@ private fun TimeRow(ui: PlayerUi, controller: PlayerController, size: TextUnit, 
          * their place, as the seconds change. */
         val measurer = rememberTextMeasurer()
         val timeWidth = with(LocalDensity.current) {
-            measurer.measure(formatTime(maxOf(ui.timeMs, ui.lengthMs)),
+            measurer.measure(formatTime(maxOf(time, ui.lengthMs)),
                              LaserType.Body.copy(fontSize = size, fontFeatureSettings = "tnum"))
                 .size.width.toDp()
         }
         Row(verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(18.dp)) {
             Box(Modifier.width(timeWidth), contentAlignment = Alignment.CenterEnd) {
-                OneLine(formatTime(ui.timeMs), size, color, tabular = true)
+                OneLine(formatTime(time), size, color, tabular = true)
             }
-            SeekBar(ui.timeMs, ui.lengthMs, controller::seekTo, Modifier.weight(1f), ticks,
+            SeekBar(time, ui.lengthMs, controller::seekTo, Modifier.weight(1f), ticks,
                     trackColor = trackColor)
             if (ui.lengthMs > 0) OneLine(formatTime(ui.lengthMs), size, color, tabular = true)
         }
@@ -611,22 +613,18 @@ private fun ChapterTransport(ui: PlayerUi, controller: PlayerController, small: 
     val vcd = controller.isVcd
     /* Chapter buttons only when there are chapters to go to. */
     val chapters = ui.chapters.size > 1
+    val current = ui.chapters.getOrNull(ui.chapter)
+    val restart = current != null && canRestart(controller, current.startMs)
     Transport(
         ui.playing, controller::togglePause,
         previous = if (chapters) Skip(stringResource(if (vcd) R.string.previous_track else R.string.previous_chapter),
-                                      ui.chapter > 0 || canRestartChapter(ui), controller::previousChapter)
+                                      ui.chapter > 0 || restart, controller::previousChapter)
                    else null,
         next = if (chapters) Skip(stringResource(if (vcd) R.string.next_track else R.string.next_chapter),
                                   ui.chapter + 1 < ui.chapters.size, controller::nextChapter)
                else null,
         small, big, Arrangement.spacedBy(gap), playFocus, translucent = translucent,
     )
-}
-
-/** Far enough into the chapter for "previous" to go back to its start. */
-private fun canRestartChapter(ui: PlayerUi): Boolean {
-    val chapter = ui.chapters.getOrNull(ui.chapter) ?: return false
-    return ui.timeMs - chapter.startMs > RESTART_THRESHOLD_MS
 }
 
 /**

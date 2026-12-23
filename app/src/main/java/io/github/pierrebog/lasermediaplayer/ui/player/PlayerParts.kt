@@ -39,6 +39,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -82,6 +83,7 @@ import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.pierrebog.lasermediaplayer.R
 import io.github.pierrebog.lasermediaplayer.ui.home.formatTime
 import io.github.pierrebog.lasermediaplayer.ui.rememberCover
@@ -278,6 +280,18 @@ fun PillButton(
         Text(text, style = LaserType.Body.copy(fontSize = fontSize, color = color),
              maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
+}
+
+/** Far enough past [startMs], a track's or a chapter's start, for "previous"
+ * to go back to it. Its caller is recomposed when this changes, not each time
+ * the time does. */
+@Composable
+fun canRestart(controller: PlayerController, startMs: Long): Boolean {
+    val time = controller.time.collectAsStateWithLifecycle()
+    val past by remember(time, startMs) {
+        derivedStateOf { time.value - startMs > RESTART_THRESHOLD_MS }
+    }
+    return past
 }
 
 /**

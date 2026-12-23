@@ -61,9 +61,10 @@ enum class Wait {
     WAKING,
 }
 
+/** The state of the player screen, but for the time, which changes several
+ * times a second: see [PlayerController.time]. */
 data class PlayerUi(
     val playing: Boolean = false,
-    val timeMs: Long = 0,
     val lengthMs: Long = 0,
     /** A DVD or Blu-ray menu is showing: the arrows go to the disc, and
      * there is no time to show nor seek in. */
@@ -114,11 +115,10 @@ data class PlayerUi(
      * the disc's lists. Null for any other disc. */
     val fileTracks: FileTracks? = null,
 ) {
-    /** Position in the playlist's current track: a CD track is a media of
-     * its own, a DVD-Audio track a chapter of the title. */
-    val itemTimeMs: Long
-        get() = chapters.getOrNull(current)?.takeIf { byChapter }
-            ?.let { (timeMs - it.startMs).coerceAtLeast(0) } ?: timeMs
+    /** Where the playlist's current track starts in what libVLC plays: a CD
+     * track is a media of its own, a DVD-Audio track a chapter of the title. */
+    val itemStartMs: Long
+        get() = if (byChapter) chapters.getOrNull(current)?.startMs ?: 0 else 0
     val itemLengthMs: Long
         get() = playlist.getOrNull(current)?.durationMs?.takeIf { it > 0 } ?: lengthMs
 }
@@ -197,6 +197,11 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
                                                                     !request.audioFiles) FileTracks()
                                                                 else null))
     val state: StateFlow<PlayerUi> = _state.asStateFlow()
+
+    private val _time = MutableStateFlow(0L)
+    /** The time playing, in milliseconds. Apart from [state], for what shows
+     * it alone to follow it - the seek bars -, not the whole screen. */
+    val time: StateFlow<Long> = _time.asStateFlow()
 
     /* The order the audio screen's tracks play in. Its round starts from the
      * first track played - the file chosen, else the first - once known
@@ -590,7 +595,7 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
      */
     fun seekBy(deltaMs: Long) {
         if (finished) return
-        val shown = _state.value.timeMs.takeIf { it > 0 } ?: player.time
+        val shown = _time.value.takeIf { it > 0 } ?: player.time
         seekTo(shown + deltaMs)
     }
 
@@ -599,7 +604,7 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
         val length = player.length
         val target = if (length > 0) timeMs.coerceIn(0, length - 1) else timeMs.coerceAtLeast(0)
         player.time = target
-        _state.update { it.copy(timeMs = target) }
+        _time.value = target
     }
 
     /** Sends a remote key to the disc's menu. */
@@ -735,7 +740,7 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
         if (finished) return
         val ui = _state.value
         val chapter = ui.chapters.getOrNull(ui.chapter) ?: return
-        if (ui.chapter == 0 || ui.timeMs - chapter.startMs > RESTART_THRESHOLD_MS)
+        if (ui.chapter == 0 || _time.value - chapter.startMs > RESTART_THRESHOLD_MS)
             seekTo(chapter.startMs)
         else
             player.chapter = ui.chapter - 1
@@ -776,8 +781,8 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
     fun previousItem() {
         val ui = _state.value
         val previous = order.previous(ui.current)
-        if (ui.itemTimeMs > RESTART_THRESHOLD_MS || previous == null)
-            seekTo(ui.chapters.getOrNull(ui.current)?.takeIf { ui.byChapter }?.startMs ?: 0L)
+        if (_time.value - ui.itemStartMs > RESTART_THRESHOLD_MS || previous == null)
+            seekTo(ui.itemStartMs)
         else goTo(previous)
     }
 
@@ -1192,15 +1197,10 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
                     refreshAspect()
                     return
                 }
-                if (leftTitle()) return
-                /* A DVD title change shows as new ES: the menu may have gone,
-                 * and the chapters are the new title's. */
-                refreshChaptersOfTitle()
-                refreshMenuState()
-                applyTracks()
-                applyChannel()
-                refreshSelected()
-                refreshAspect()
+                if (!tracksChanged) {
+                    tracksChanged = true
+                    main.post(::onTracksChanged)
+                }
             }
             MediaPlayer.Event.ESDeleted -> if (fileMode) refreshFileTracks()
             /* The video output is up: the picture's size is known, and the
@@ -1228,6 +1228,25 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
             }
             MediaPlayer.Event.Stopped -> _state.update { it.copy(playing = false) }
         }
+    }
+
+    /* A track was added or selected, and onTracksChanged() is to come. */
+    private var tracksChanged = false
+
+    /* The tracks changed. A title has dozens on a Blu-ray, each announced
+     * when added, then when selected: posted by the first of them, this runs
+     * once for those already waiting behind it, not for each. */
+    private fun onTracksChanged() {
+        tracksChanged = false
+        if (finished || leftTitle()) return
+        /* A DVD title change shows as new ES: the menu may have gone, and
+         * the chapters are the new title's. */
+        refreshChaptersOfTitle()
+        refreshMenuState()
+        applyTracks()
+        applyChannel()
+        refreshSelected()
+        refreshAspect()
     }
 
     /* Played to the end: nothing to resume - in the version played either.
@@ -1414,18 +1433,19 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
                     namedPlaylist(chapters.map { it.durationMs })
                 else -> chapters.map { PlaylistItem(null, it.durationMs) }
             }
-            ui.copy(chapters = chapters, chapter = chapterAt(chapters, ui.timeMs),
+            ui.copy(chapters = chapters, chapter = chapterAt(chapters, _time.value),
                     playlist = playlist,
-                    current = if (playlistByChapter) chapterAt(chapters, ui.timeMs) else ui.current)
+                    current = if (playlistByChapter) chapterAt(chapters, _time.value) else ui.current)
         }
         syncOrder()
     }
 
     private fun onTime(timeMs: Long) {
         val before = _state.value.current
+        _time.value = timeMs
         _state.update { ui ->
             val chapter = chapterAt(ui.chapters, timeMs)
-            ui.copy(timeMs = timeMs, chapter = chapter,
+            ui.copy(chapter = chapter,
                     current = if (playlistByChapter) chapter else ui.current)
         }
         if (playlistByChapter) followOrder(before, timeMs)
@@ -1492,7 +1512,8 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
         val media = subItems?.getOrNull(index) ?: return
         switching = true
         noteStart(index)
-        _state.update { it.copy(current = index, timeMs = 0, lengthMs = 0) }
+        _time.value = 0
+        _state.update { it.copy(current = index, lengthMs = 0) }
         main.post {
             if (closing || finished) return@post
             player.media = media
@@ -1557,7 +1578,7 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
         /* The time last shown, which libVLC's TimeChanged gives from what has
          * been played. getTime() is the demuxer's position instead, ahead of
          * it by all that is buffered: on a Blu-ray, some ten seconds. */
-        val time = _state.value.timeMs.takeIf { it > 0 } ?: player.time
+        val time = _time.value.takeIf { it > 0 } ?: player.time
         if (time <= 0) {
             Log.d(LASER_TAG, "no resume point: no time")
             return

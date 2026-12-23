@@ -293,22 +293,24 @@ data class DiscInfo(
 ) {
     /** The album's or the film's name when the lookup found one, else the
      * disc's title, a volume label written as a title. */
-    val displayTitle: String
-        get() = album?.title?.takeIf { it.isNotBlank() } ?: film?.title
+    val displayTitle: String by lazy {
+        album?.title?.takeIf { it.isNotBlank() } ?: film?.title
             ?: if (kind == DiscKind.DATA) title else FilmLookup.displayTitle(title)
+    }
 
     /** The title's "Disc 2", shown after the title, found or not. A data
      * disc's label is shown as it is written. */
-    val discPart: String?
-        get() = if (kind == DiscKind.DATA) null else FilmLookup.discPartOf(title)
+    val discPart: String? by lazy {
+        if (kind == DiscKind.DATA) null else FilmLookup.discPartOf(title)
+    }
 
     /** The episodes to choose from: [episodes] when the disc is a series -
      * TMDB found one, or its title names a season ("FRIENDS_S1_D2") - else
      * none. */
-    val seriesEpisodes: List<EpisodeInfo>
-        get() = if (episodes.size >= 2 &&
-                    (film?.series == true || FilmLookup.showOf(title) != null)) episodes
-                else emptyList()
+    val seriesEpisodes: List<EpisodeInfo> by lazy {
+        if (episodes.size >= 2 && (film?.series == true || FilmLookup.showOf(title) != null)) episodes
+        else emptyList()
+    }
 
     /** [episode]'s number and name, if TMDB knows them. */
     fun episodeName(episode: EpisodeInfo): EpisodeName? = film?.episodes?.get(episode.title)

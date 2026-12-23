@@ -81,7 +81,10 @@ private class SessionPlayer(
         if (audio) controller.hasNext(ui)
         else ui.chapter >= 0 && ui.chapter + 1 < ui.chapters.size
 
-    private fun positionMs(ui: PlayerUi): Long = if (audio) ui.itemTimeMs else ui.timeMs
+    private fun positionMs(): Long {
+        val timeMs = controller.time.value
+        return if (audio) (timeMs - ui.itemStartMs).coerceAtLeast(0) else timeMs
+    }
 
     private fun durationMs(ui: PlayerUi): Long = if (audio) ui.itemLengthMs else ui.lengthMs
 
@@ -121,7 +124,9 @@ private class SessionPlayer(
             })
             .setPlaylist(items)
             .setCurrentMediaItemIndex(if (previous) 1 else 0)
-            .setContentPositionMs { positionMs(this.ui) }
+            /* Asked whenever Media3 wants the time, which it follows by
+             * itself: no new state as it passes. */
+            .setContentPositionMs { positionMs() }
             .build()
     }
 
@@ -207,9 +212,7 @@ private class SessionPlayer(
             COMMAND_SEEK_TO_PREVIOUS, COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM ->
                 if (audio) controller.previousItem() else controller.previousChapter()
             else -> if (positionMs != C.TIME_UNSET) {
-                val ui = ui
-                val start = if (audio) ui.chapters.getOrNull(ui.current)?.takeIf { ui.byChapter }?.startMs ?: 0L
-                            else 0L
+                val start = if (audio) ui.itemStartMs else 0L
                 controller.seekTo(start + positionMs)
             }
         }
