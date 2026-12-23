@@ -46,7 +46,7 @@ sealed interface DriveStatus {
     /** The user refused the USB permission; asked again on an explicit refresh. */
     data object PermissionDenied : DriveStatus
 
-    /** No readable disc: empty drive, or not an optical drive. */
+    /** No readable disc: an empty drive, or one that could not be opened. */
     data object NoDisc : DriveStatus
 
     /** The tray is open. */
@@ -63,7 +63,10 @@ sealed interface DriveStatus {
     data class Ready(val disc: DiscInfo) : DriveStatus
 }
 
-data class Drive(val deviceName: String, val label: String, val status: DriveStatus)
+data class Drive(val deviceName: String, val label: String, val status: DriveStatus) {
+    /** The disc in it, once classified; null otherwise. */
+    val disc: DiscInfo? get() = (status as? DriveStatus.Ready)?.disc
+}
 
 /**
  * The drives attached and what is in them. A drive is classified when it
@@ -117,29 +120,40 @@ class DriveRepository(
      * unplugged: kept in the background too, so that the drive stays set up
      * and remembers what happened to its disc meanwhile. */
     private val claims = HashMap<String, Int>()
-    /** Drives just classified: the next event reporting a new disc is the
-     * one already classified. */
-    private val drain = HashSet<String>()
-    /** The medium last reported by a drive without events. */
-    private val lastMedium = HashMap<String, LaserDrive.Medium>()
-    /** Devices liblaser turned down - a card reader the kernel's types did
-     * not reveal: not followed, so that its kernel driver, given back, is not
-     * taken again at every return to the foreground. Until unplugged. */
-    private val declined = HashSet<String>()
-    /** Devices liblaser found to be no optical drive: left out of the list,
-     * and not offered to classification again, until unplugged. */
-    private val notDrives = HashSet<String>()
-    /** Drives that did not answer their classification: most likely still
-     * waking - a drive behind a slow bridge may answer nothing for longer
-     * than liblaser waits. Classified once more as soon as a poll reports a
-     * disc, or the drive answers ready. */
-    private val waking = HashSet<String>()
-    /** Drives classified again for that once already: not again, until a
-     * disc is found or the drive reports a change. */
-    private val wakeRetried = HashSet<String>()
-    /** Drives whose poll after a classification with nothing to play
-     * reported a new disc ([whyNoDisc]): classified again. */
-    private val arrived = HashSet<String>()
+    /**
+     * What is known of a device while it is plugged in. All of it is
+     * forgotten together when it is unplugged, the name being free for
+     * another.
+     */
+    private class Known {
+        /** Just classified: the next event reporting a new disc is the one
+         * already classified. */
+        var drain = false
+        /** The medium last reported, for a drive without events. */
+        var medium: LaserDrive.Medium? = null
+        /** Turned down by liblaser - a card reader the kernel's types did
+         * not reveal: not followed, so that its kernel driver, given back, is
+         * not taken again at every return to the foreground. */
+        var declined = false
+        /** Found by liblaser to be no optical drive: left out of the list,
+         * and not offered to classification again. */
+        var notDrive = false
+        /** Did not answer its classification: most likely still waking - a
+         * drive behind a slow bridge may answer nothing for longer than
+         * liblaser waits. Classified once more as soon as a poll reports a
+         * disc, or the drive answers ready. */
+        var waking = false
+        /** Classified again for that once already: not again, until a disc
+         * is found or the drive reports a change. */
+        var wakeRetried = false
+        /** The poll after a classification with nothing to play reported a
+         * new disc ([whyNoDisc]): classified again. */
+        var arrived = false
+    }
+
+    private val known = HashMap<String, Known>()
+    private fun knownOf(deviceName: String): Known = known.getOrPut(deviceName) { Known() }
+
     /** Drives being classified with a disc already in: not polled meanwhile.
      * A poll waits for the drive between the classification's reads, and a
      * drive struggling with them - underpowered, a bad sector - can take
@@ -163,14 +177,8 @@ class DriveRepository(
                     if (device != null) {
                         val name = device.deviceName
                         _drives.update { list -> list.filter { it.deviceName != name } }
-                        drain -= name
-                        arrived -= name
-                        lastMedium -= name
+                        known -= name
                         _unreadable.update { it - name }
-                        declined -= name
-                        notDrives -= name
-                        waking -= name
-                        wakeRetried -= name
                         /* The watch lets go of the token before the
                          * descriptor goes. */
                         val watcher = watchers.remove(name)
@@ -248,9 +256,7 @@ class DriveRepository(
     /** Looks up the films on the discs already classified. */
     private fun nameFilms() {
         _drives.value.forEach { drive ->
-            (drive.status as? DriveStatus.Ready)?.disc
-                ?.takeIf { it.kind.isFilm }
-                ?.let(::nameFilm)
+            drive.disc?.takeIf { it.kind.isFilm }?.let(::nameFilm)
         }
     }
 
@@ -259,9 +265,8 @@ class DriveRepository(
      * needed. */
     private fun nameAlbums() {
         _drives.value.forEach { drive ->
-            val disc = (drive.status as? DriveStatus.Ready)?.disc
-                ?.takeIf { it.kind.isAudio &&
-                           it.album?.cover == null } ?: return@forEach
+            val disc = drive.disc?.takeIf { it.kind.isAudio && it.album?.cover == null }
+                ?: return@forEach
             scope.launch {
                 val named = albums.online(disc) ?: return@launch
                 updateDisc(disc) { it.copy(album = named.album) }
@@ -291,7 +296,7 @@ class DriveRepository(
      * until the drive is unplugged, keeps the drive set up between polls.
      */
     private fun watch(deviceName: String) {
-        if (!foreground || deviceName in declined || deviceName in toClose ||
+        if (!foreground || knownOf(deviceName).declined || deviceName in toClose ||
             watchers[deviceName]?.isActive == true) return
         val fd = DriveConnections.fd(deviceName) ?: return
         watchers[deviceName] = scope.launch {
@@ -299,7 +304,7 @@ class DriveRepository(
                 /* Not an optical drive, or not answering: its connection
                  * goes, and it is left alone. */
                 Log.w(LASER_TAG, "$deviceName turned down, not followed")
-                declined += deviceName
+                knownOf(deviceName).declined = true
                 closeWhenFree(deviceName)
                 return@launch
             }
@@ -315,14 +320,14 @@ class DriveRepository(
                  * any answer to the poll is too early - or says it is ready:
                  * a drive with media events reports no medium, and the new
                  * disc's event may have been lost while it said nothing. */
-                val waits = deviceName in waking && !DriveConnections.isPlaying(deviceName)
+                val waits = knownOf(deviceName).waking && !DriveConnections.isPlaying(deviceName)
                 val answers = waits && (status.medium == LaserDrive.Medium.PRESENT ||
                     status.event == LaserDrive.Event.NEW ||
                     withContext(Dispatchers.IO) { LaserDrive.unitReady(fd) })
                 if (answers) {
-                    waking -= deviceName
                     Log.i(LASER_TAG, "$deviceName answers now, classifying it again")
-                    wakeRetried += deviceName
+                    knownOf(deviceName).waking = false
+                    knownOf(deviceName).wakeRetried = true
                     reclassify(deviceName)
                     continue
                 }
@@ -361,8 +366,11 @@ class DriveRepository(
     /** What the drive reported. A new disc is classified; a disc taken out,
      * or the tray open, is "no disc". */
     private fun onMedia(deviceName: String, status: LaserDrive.MediaStatus) {
-        val drained = drain.remove(deviceName)
-        val previousMedium = lastMedium.put(deviceName, status.medium)
+        val known = knownOf(deviceName)
+        val drained = known.drain
+        known.drain = false
+        val previousMedium = known.medium
+        known.medium = status.medium
         if (previousMedium != null && previousMedium != status.medium)
             Log.d(LASER_TAG, "$deviceName: medium $previousMedium -> ${status.medium}")
         val current = _drives.value.firstOrNull { it.deviceName == deviceName }?.status ?: return
@@ -374,7 +382,7 @@ class DriveRepository(
             /* Being classified: the classification sees the new disc. */
             current == DriveStatus.Identifying -> {}
             status.event == LaserDrive.Event.NEW && !drained -> {
-                wakeRetried -= deviceName
+                known.wakeRetried = false
                 reclassify(deviceName)
             }
             /* The tray closed: no event comes for an empty tray, and a disc
@@ -455,7 +463,7 @@ class DriveRepository(
 
     private suspend fun pass(all: Boolean) {
         val devices = withContext(Dispatchers.IO) { UsbDrives.candidates(appContext) }
-            .filter { it.deviceName !in notDrives }
+            .filterNot { knownOf(it.deviceName).notDrive }
         val previous = _drives.value.associateBy { it.deviceName }
 
         /* Drives that left the bus go; new ones appear as Identifying. */
@@ -468,8 +476,8 @@ class DriveRepository(
 
         for (device in devices) {
             /* Already classified: kept until an explicit refresh. */
-            val known = previous[device.deviceName]?.status
-            if (!all && known != null && known != DriveStatus.Identifying) continue
+            val status = previous[device.deviceName]?.status
+            if (!all && status != null && status != DriveStatus.Identifying) continue
             if (UsbDrives.isPermissionDenied(device.deviceName)) {
                 setStatus(device.deviceName, DriveStatus.PermissionDenied)
                 continue
@@ -481,11 +489,12 @@ class DriveRepository(
     /** Classifies [device], names what is in it, and follows it. Not while
      * it plays: playback has the drive. Caller holds [passLock]. */
     private suspend fun classifyDrive(device: UsbDevice) {
-        if (DriveConnections.isPlaying(device.deviceName)) return
-        setStatus(device.deviceName, DriveStatus.Identifying)
-        val mediumBefore = lastMedium[device.deviceName]
-        if (mediumBefore == LaserDrive.Medium.PRESENT) quiet += device.deviceName
-        classifying = device.deviceName
+        val name = device.deviceName
+        if (DriveConnections.isPlaying(name)) return
+        setStatus(name, DriveStatus.Identifying)
+        val mediumBefore = knownOf(name).medium
+        if (mediumBefore == LaserDrive.Medium.PRESENT) quiet += name
+        classifying = name
         /* Unplugged, or turned down, while it was classified: its
          * connection goes as soon as the classification has let go of it,
          * and there is nothing more to follow. */
@@ -493,25 +502,24 @@ class DriveRepository(
         val status = try {
             classify(device)
         } finally {
-            quiet -= device.deviceName
+            quiet -= name
             classifying = null
-            if (device.deviceName in toClose) {
+            if (name in toClose) {
                 /* The claim taken for the watch goes first: unplugged while
                  * it was taken, it was not there to be released. */
-                claims.remove(device.deviceName)?.let { fd ->
+                claims.remove(name)?.let { fd ->
                     withContext(NonCancellable + Dispatchers.IO) { LaserDrive.release(fd) }
                 }
-                closeWhenFree(device.deviceName)
+                closeWhenFree(name)
                 closed = true
             }
         }
-        val name = device.deviceName
         /* No optical drive: out of the list, its connection gone. */
         if (status == null) {
             Log.i(LASER_TAG, "$name is no optical drive, left out")
-            notDrives += name
-            declined += name
-            waking -= name
+            knownOf(name).notDrive = true
+            knownOf(name).declined = true
+            knownOf(name).waking = false
             _drives.update { list -> list.filter { it.deviceName != name } }
             if (!closed) closeWhenFree(name)
             return
@@ -520,37 +528,38 @@ class DriveRepository(
             setStatus(name, status)
             return
         }
+        /* Looked up now: unplugged and back meanwhile, it is another. */
+        val known = knownOf(name)
         /* The drive did not answer, which liblaser tells from an empty one:
          * tried again once it answers (see watch), once. */
         val silent = status == DriveStatus.NotResponding
         /* Shown waking the first time: it is followed until it answers.
          * Silent again after that, it is not responding. */
-        val wakes = silent && name !in wakeRetried
+        val wakes = silent && !known.wakeRetried
         /* What the classification found not to read: the count a playback
          * starts from. Noted before the disc is shown, and can be played. */
         claims[name]?.let { noteUnreadable(name, it) }
-        setStatus(device.deviceName, if (wakes) DriveStatus.Waking else status)
-        if (wakes) {
+        setStatus(name, if (wakes) DriveStatus.Waking else status)
+        known.waking = wakes
+        if (wakes)
             Log.i(LASER_TAG, "$name did not answer, to be classified again once it does")
-            waking += name
-        } else {
-            waking -= name
-            if (status is DriveStatus.Ready) wakeRetried -= name
-        }
+        else if (status is DriveStatus.Ready)
+            known.wakeRetried = false
         /* The insertion classified here may still be reported. Not with
          * the tray found open: no disc was classified, and the one closed in
          * must not have its arrival ignored. */
-        if (status != DriveStatus.TrayOpen) drain += device.deviceName
-        watch(device.deviceName)
+        if (status != DriveStatus.TrayOpen) known.drain = true
+        watch(name)
         /* Nothing found, while the polls - which change nothing while a
          * drive is identified, and the one asking why there was nothing -
          * saw a disc arrive: a drive reporting the new disc before it has
          * loaded it, which classification found absent. Classified once
-         * more; that time the medium is present from the start, so a data
-         * disc is not classified again and again. */
-        val newDisc = arrived.remove(name)
+         * more; that time the medium is present from the start, so a disc
+         * with nothing to play is not classified again and again. */
+        val newDisc = known.arrived
+        known.arrived = false
         if (status == DriveStatus.NoDisc && (newDisc || (mediumBefore != LaserDrive.Medium.PRESENT &&
-            lastMedium[name] == LaserDrive.Medium.PRESENT))) {
+            known.medium == LaserDrive.Medium.PRESENT))) {
             Log.i(LASER_TAG, "$name: a disc arrived while it was classified, classifying it again")
             reclassify(name)
             return
@@ -587,21 +596,18 @@ class DriveRepository(
             is Classification.Disc -> found.disc
             Classification.NoDisc ->
                 return whyNoDisc(device.deviceName, connection.fileDescriptor)
-            Classification.Unopened -> return DriveStatus.NotResponding
-            /* The drive kept the browse busy past its minute: as good as
-             * silent. */
-            Classification.TimedOut -> return DriveStatus.NotResponding
+            /* Timed out, the drive kept the browse busy past its minute: as
+             * good as silent. */
+            Classification.Unopened, Classification.TimedOut -> return DriveStatus.NotResponding
         }
         return when (disc.kind) {
             /* The cdda module reads the table of contents through the
              * connection: listed here, with what is known without the
-             * network. */
-            /* A Video CD is not looked up; the others after they are
-             * shown, a CD on MusicBrainz too. */
+             * network. MusicBrainz is asked after it is shown, as the
+             * others' lookups are. */
             DiscKind.CD_AUDIO -> DriveStatus.Ready(albums.complete(disc))
-            DiscKind.VIDEO_CD -> DriveStatus.Ready(disc.copy(lookupDone = true))
-            /* Nothing to look up: its label, and its files. */
-            DiscKind.DATA -> DriveStatus.Ready(disc.copy(lookupDone = true))
+            /* Nothing to look up. */
+            DiscKind.VIDEO_CD, DiscKind.DATA -> DriveStatus.Ready(disc.copy(lookupDone = true))
             else -> DriveStatus.Ready(disc)
         }
     }
@@ -609,8 +615,8 @@ class DriveRepository(
     /**
      * Why [deviceName], classified, has nothing to play: asked of the drive
      * itself, under the watch's claim, by the poll the watch makes. Its tray
-     * open, or no answer; else no disc - an empty drive, a data disc, or a
-     * drive that has not become ready, whose disc is reported once loaded.
+     * open, or no answer; else no disc - an empty drive, or one that has not
+     * become ready, whose disc is reported once loaded.
      * A new disc reported meanwhile is classified again by the caller; the
      * rest of what the poll reports changes nothing for a drive without a
      * disc to play.
@@ -618,7 +624,7 @@ class DriveRepository(
     private suspend fun whyNoDisc(deviceName: String, fd: Int): DriveStatus {
         val status = withContext(Dispatchers.IO) { LaserDrive.poll(fd) }
             ?: return DriveStatus.NotResponding
-        if (status.event == LaserDrive.Event.NEW) arrived += deviceName
+        if (status.event == LaserDrive.Event.NEW) knownOf(deviceName).arrived = true
         return if (status.trayOpen) DriveStatus.TrayOpen else DriveStatus.NoDisc
     }
 
@@ -652,27 +658,25 @@ class DriveRepository(
     }
 
     /**
-     * [disc]'s CD-Text, read from its drive; null if it has none, or if the
-     * drive is taken - playing, unplugged, or holding another disc. Some
-     * drives take seconds to say a disc has none, and answer nothing else
-     * meanwhile: read as a classification is, one drive at a time
+     * What [read] gets from [disc]'s drive, given its descriptor; null if the
+     * drive is taken - playing, unplugged, or holding another disc -, when
+     * [what] was not read. Read as a classification is, one drive at a time
      * ([passLock]), the drive not polled ([quiet]) and its connection kept
-     * until it is done ([classifying]). Never while it plays: playback is
-     * not delayed for it, and the disc goes without.
+     * until it is done ([classifying]).
      */
-    private suspend fun readCdText(disc: DiscInfo): AlbumInfo? = passLock.withLock {
+    private suspend fun <T> readDisc(disc: DiscInfo, what: String,
+                                     read: suspend (fd: Int) -> T?): T? = passLock.withLock {
         val name = disc.deviceName
-        val shown = (_drives.value.firstOrNull { it.deviceName == name }?.status
-            as? DriveStatus.Ready)?.disc?.key == disc.key
+        val shown = _drives.value.firstOrNull { it.deviceName == name }?.disc?.key == disc.key
         val fd = DriveConnections.fd(name)
         if (!shown || fd == null || name in toClose || DriveConnections.isPlaying(name)) {
-            Log.d(LASER_TAG, "$name: CD-Text not read, the drive is taken")
+            Log.d(LASER_TAG, "$name: $what not read, the drive is taken")
             return@withLock null
         }
         quiet += name
         classifying = name
         try {
-            albums.cdText(disc, fd)
+            read(fd)
         } finally {
             quiet -= name
             classifying = null
@@ -682,33 +686,21 @@ class DriveRepository(
     }
 
     /**
-     * The entries of the data disc [disc]'s folder [path] (see
-     * [DataEntry.path]), read from its drive; null if they could not be
-     * read, or if the drive is taken - playing, unplugged, or holding
-     * another disc. Read as a classification is, one drive at a time
-     * ([passLock]), the drive not polled ([quiet]) and its connection kept
-     * until it is done ([classifying]).
+     * [disc]'s CD-Text, read from its drive ([readDisc]); null if it has
+     * none. Some drives take seconds to say a disc has none, and answer
+     * nothing else meanwhile. Never while it plays: playback is not delayed
+     * for it, and the disc goes without.
      */
-    suspend fun listFolder(disc: DiscInfo, path: String): List<DataEntry>? = passLock.withLock {
-        val name = disc.deviceName
-        val shown = (_drives.value.firstOrNull { it.deviceName == name }?.status
-            as? DriveStatus.Ready)?.disc?.key == disc.key
-        val fd = DriveConnections.fd(name)
-        if (!shown || fd == null || name in toClose || DriveConnections.isPlaying(name)) {
-            Log.d(LASER_TAG, "$name: '$path' not listed, the drive is taken")
-            return@withLock null
-        }
-        quiet += name
-        classifying = name
-        try {
-            classifier.listFolder(fd, path, name)
-        } finally {
-            quiet -= name
-            classifying = null
-            /* Unplugged meanwhile: the watch's claim went with it. */
-            if (name in toClose) closeWhenFree(name)
-        }
-    }
+    private suspend fun readCdText(disc: DiscInfo): AlbumInfo? =
+        readDisc(disc, "CD-Text") { fd -> albums.cdText(disc, fd) }
+
+    /**
+     * The entries of the data disc [disc]'s folder [path] (see
+     * [DataEntry.path]), read from its drive ([readDisc]); null if they could
+     * not be read.
+     */
+    suspend fun listFolder(disc: DiscInfo, path: String): List<DataEntry>? =
+        readDisc(disc, "'$path'") { fd -> classifier.listFolder(fd, path, disc.deviceName) }
 
     /**
      * Names the DVD-Audio [disc], after it is shown: what is kept of it, else

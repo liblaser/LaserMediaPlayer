@@ -4,6 +4,7 @@ import android.util.Log
 import io.github.pierrebog.lasermediaplayer.BuildConfig
 import io.github.pierrebog.lasermediaplayer.LASER_TAG
 import io.github.pierrebog.lasermediaplayer.disc.Http
+import io.github.pierrebog.lasermediaplayer.disc.text
 import io.github.pierrebog.lasermediaplayer.ui.options.Credits
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -35,16 +36,13 @@ object UpdateCheck {
     suspend fun newer(): AppUpdate? = withContext(Dispatchers.IO) {
         val running = versionOf(BuildConfig.VERSION_NAME) ?: return@withContext null
         try {
-            val connection = Http.open(LATEST, USER_AGENT, json = true)
-            val json = try {
+            val json = Http.get(LATEST, USER_AGENT, json = true) { connection ->
                 if (connection.responseCode != HttpURLConnection.HTTP_OK) {
                     /* 404: no release yet. */
                     Log.d(LASER_TAG, "update check: HTTP ${connection.responseCode}")
                     return@withContext null
                 }
-                connection.inputStream.bufferedReader().use { it.readText() }
-            } finally {
-                connection.disconnect()
+                connection.text()
             }
             val release = JSONObject(json)
             val tag = release.optString("tag_name").trim()

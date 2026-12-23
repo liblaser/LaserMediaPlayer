@@ -56,12 +56,10 @@ class AlbumStore(context: Context) {
         if (!file.isFile) return null
         return try {
             val o = JSONObject(file.readText())
-            val array = o.optJSONArray("tracks") ?: JSONArray()
-            val tracks = (0 until array.length()).map { i ->
-                val t = array.getJSONObject(i)
-                AlbumTrack(t.stringOrNull("title"), t.stringOrNull("artist"))
+            val tracks = o.optJSONArray("tracks").objects().map {
+                AlbumTrack(it.text("title"), it.text("artist"))
             }
-            AlbumInfo(o.stringOrNull("title"), o.stringOrNull("artist"), o.stringOrNull("year"),
+            AlbumInfo(o.text("title"), o.text("artist"), o.text("year"),
                       tracks, coverFile(id).takeIf { it.isFile })
         } catch (e: Exception) {
             Log.w(LASER_TAG, "unreadable album $id", e)
@@ -81,16 +79,11 @@ class AlbumStore(context: Context) {
                 }
             })
         try {
-            /* The cache may have been emptied since the folder was made. */
-            dir.mkdirs()
             writeAtomically(File(dir, "$id.json"), o.toString())
         } catch (e: Exception) {
             Log.w(LASER_TAG, "cannot save album $id", e)
         }
     }
-
-    private fun JSONObject.stringOrNull(key: String): String? =
-        if (isNull(key)) null else optString(key).takeIf { it.isNotEmpty() }
 }
 
 /**

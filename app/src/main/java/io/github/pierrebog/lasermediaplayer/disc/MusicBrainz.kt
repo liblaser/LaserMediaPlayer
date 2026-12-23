@@ -6,7 +6,6 @@ import android.util.Log
 import io.github.pierrebog.lasermediaplayer.BuildConfig
 import io.github.pierrebog.lasermediaplayer.LASER_TAG
 import io.github.pierrebog.lasermediaplayer.ui.options.Credits
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
@@ -77,6 +76,8 @@ object MusicBrainz {
      * The CD of [lengthsMs], its table of contents [toc] as the cdda module
      * gives it ([TOC_META]), if it does: used when it agrees with the
      * lengths, else rebuilt from them.
+     *
+     * @throws Exception if MusicBrainz cannot be reached
      */
     suspend fun lookUp(lengthsMs: List<Long>, toc: String?): MusicBrainzMatch? = withContext(Dispatchers.IO) {
         if (lengthsMs.isEmpty()) return@withContext null
@@ -87,14 +88,9 @@ object MusicBrainz {
         val discId = discId(contents)
         val url = "$SERVER/discid/$discId?toc=$contents&fmt=json&cdstubs=no" +
                   "&inc=artist-credits+recordings+release-groups"
-        try {
-            val json = get(url) ?: return@withContext null
-            matchOf(JSONObject(json), discId, lengthsMs).also {
-                Log.d(LASER_TAG, "MusicBrainz $discId: ${it?.album?.title ?: "no match"}")
-            }
-        } catch (e: Exception) {
-            Log.w(LASER_TAG, "MusicBrainz lookup failed", e)
-            null
+        val json = get(url) ?: return@withContext null
+        matchOf(JSONObject(json), discId, lengthsMs).also {
+            Log.d(LASER_TAG, "MusicBrainz $discId: ${it?.album?.title ?: "no match"}")
         }
     }
 
@@ -201,6 +197,8 @@ object MusicBrainz {
      *
      * The search answers no track lengths: up to [CANDIDATES] releases with
      * such a medium are asked one by one, a second apart (see [get]).
+     *
+     * @throws Exception if MusicBrainz cannot be reached
      */
     suspend fun searchDvdAudio(query: String, lengthsMs: List<Long>): MusicBrainzMatch? =
         withContext(Dispatchers.IO) {
@@ -209,40 +207,33 @@ object MusicBrainz {
             val words = wordsOf(query)
             if (words.isEmpty()) return@withContext null
             val lucene = "release:(${words.joinToString(" ")}) AND format:\"DVD-Audio\""
-            try {
-                val json = get("$SERVER/release?query=${URLEncoder.encode(lucene, "UTF-8")}" +
-                               "&limit=100&fmt=json") ?: return@withContext null
-                val ids = JSONObject(json).optJSONArray("releases").objects()
-                    .filter { release ->
-                        release.optJSONArray("media").objects().any { it.isDvdAudio(lengthsMs.size) }
-                    }
-                    /* A short label matches many titles: the releases named
-                     * exactly by it first, in the search's order otherwise. */
-                    .sortedBy { if (wordsOf(it.text("title").orEmpty()) == words) 0 else 1 }
-                    .mapNotNull { it.text("id") }
-                    .take(CANDIDATES)
+            val json = get("$SERVER/release?query=${URLEncoder.encode(lucene, "UTF-8")}" +
+                           "&limit=100&fmt=json") ?: return@withContext null
+            val ids = JSONObject(json).optJSONArray("releases").objects()
+                .filter { release ->
+                    release.optJSONArray("media").objects().any { it.isDvdAudio(lengthsMs.size) }
+                }
+                /* A short label matches many titles: the releases named
+                 * exactly by it first, in the search's order otherwise. */
+                .sortedBy { if (wordsOf(it.text("title").orEmpty()) == words) 0 else 1 }
+                .mapNotNull { it.text("id") }
+                .take(CANDIDATES)
 
-                var best: Pair<Long, MusicBrainzMatch>? = null
-                for (id in ids) {
-                    val release = get("$SERVER/release/$id?fmt=json" +
-                                      "&inc=artist-credits+recordings+release-groups")
-                        ?.let(::JSONObject) ?: continue
-                    for (medium in release.optJSONArray("media").objects()) {
-                        if (!medium.isDvdAudio(lengthsMs.size)) continue
-                        val (gap, first) = gapOf(medium, lengthsMs) ?: continue
-                        if (best == null || gap < best.first)
-                            best = gap to matchOf(release, medium, first, lengthsMs.size)
-                    }
+            var best: Pair<Long, MusicBrainzMatch>? = null
+            for (id in ids) {
+                val release = get("$SERVER/release/$id?fmt=json" +
+                                  "&inc=artist-credits+recordings+release-groups")
+                    ?.let(::JSONObject) ?: continue
+                for (medium in release.optJSONArray("media").objects()) {
+                    if (!medium.isDvdAudio(lengthsMs.size)) continue
+                    val (gap, first) = gapOf(medium, lengthsMs) ?: continue
+                    if (best == null || gap < best.first)
+                        best = gap to matchOf(release, medium, first, lengthsMs.size)
                 }
-                best?.second.also {
-                    Log.d(LASER_TAG, "MusicBrainz DVD-Audio \"$query\": " +
-                          "${ids.size} candidates, ${it?.album?.title ?: "no match"}")
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.w(LASER_TAG, "MusicBrainz DVD-Audio lookup failed", e)
-                null
+            }
+            best?.second.also {
+                Log.d(LASER_TAG, "MusicBrainz DVD-Audio \"$query\": " +
+                      "${ids.size} candidates, ${it?.album?.title ?: "no match"}")
             }
         }
 
@@ -326,37 +317,26 @@ object MusicBrainz {
     private suspend fun get(url: String): String? = gate.withLock {
         repeat(RETRIES + 1) { attempt ->
             delay(REQUEST_GAP - (SystemClock.elapsedRealtime() - lastRequest).milliseconds)
-            val connection = Http.open(url, USER_AGENT, json = true)
-            val retryAfter: Duration
-            try {
+            val retryAfter: Duration = Http.get(url, USER_AGENT, json = true) { connection ->
                 val code = connection.responseCode
                 lastRequest = SystemClock.elapsedRealtime()
                 when (code) {
-                    HttpURLConnection.HTTP_OK ->
-                        return@withLock connection.inputStream.bufferedReader().use { it.readText() }
+                    HttpURLConnection.HTTP_OK -> return@withLock connection.text()
                     /* No release for this disc. */
                     HttpURLConnection.HTTP_NOT_FOUND -> return@withLock null
                     HttpURLConnection.HTTP_UNAVAILABLE -> {
-                        retryAfter = (connection.getHeaderField("Retry-After")?.trim()?.toLongOrNull()
-                            ?.seconds ?: (RETRY_WAIT * (1 shl attempt))).coerceIn(RETRY_WAIT, MAX_RETRY_WAIT)
                         Log.w(LASER_TAG, "MusicBrainz: HTTP 503, attempt ${attempt + 1}: $url")
+                        (connection.getHeaderField("Retry-After")?.trim()?.toLongOrNull()
+                            ?.seconds ?: (RETRY_WAIT * (1 shl attempt))).coerceIn(RETRY_WAIT, MAX_RETRY_WAIT)
                     }
                     else -> {
                         Log.w(LASER_TAG, "MusicBrainz: HTTP $code: $url")
                         return@withLock null
                     }
                 }
-            } finally {
-                connection.disconnect()
             }
             delay(retryAfter)
         }
         null
     }
-
-    private fun JSONArray?.objects(): List<JSONObject> =
-        if (this == null) emptyList() else (0 until length()).mapNotNull { optJSONObject(it) }
-
-    private fun JSONObject.text(key: String): String? =
-        if (isNull(key)) null else optString(key).trim().takeIf { it.isNotEmpty() }
 }

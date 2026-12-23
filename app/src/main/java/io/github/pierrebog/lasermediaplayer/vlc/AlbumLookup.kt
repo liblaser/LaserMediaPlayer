@@ -114,7 +114,7 @@ class AlbumLookup(
      * [disc] - its table of contents known - named by MusicBrainz, or null
      * if the lookup is off or found nothing. No drive needed: the lookup
      * turned on later names a CD already classified. A DVD-Audio is looked
-     * up by its label and its tracks' lengths.
+     * up by its label and its tracks' lengths. Never throws.
      */
     suspend fun online(disc: DiscInfo): DiscInfo? {
         if (!settings.lookups.value.albums) return null
@@ -161,14 +161,7 @@ class AlbumLookup(
             Log.d(LASER_TAG, "album $id: known, \"${it.title}\"")
             return disc.copy(album = it)
         }
-        return try {
-            online(disc) ?: disc
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.w(LASER_TAG, "album lookup failed", e)
-            disc
-        }
+        return online(disc) ?: disc
     }
 
     /** A DVD-Audio's label written as a query, or null if it names

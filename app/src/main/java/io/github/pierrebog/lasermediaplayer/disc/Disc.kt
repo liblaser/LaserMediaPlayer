@@ -79,6 +79,10 @@ data class DataEntry(val name: String, val path: String, val folder: Boolean, va
     val media: MediaType get() = if (folder) MediaType.NONE else MediaType.of(name)
 }
 
+/** The media option playing a Blu-ray without its menus: it has one row,
+ * where a DVD-Video has one for each menu mode. */
+const val NO_BLURAY_MENU = ":no-bluray-menu"
+
 /** How a row plays the disc. A DVD-Video offers both menu modes. */
 enum class PlayMode { MENUS, NO_MENUS, DIRECT }
 

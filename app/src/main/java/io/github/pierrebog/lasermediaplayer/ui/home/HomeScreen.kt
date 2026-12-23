@@ -94,7 +94,7 @@ fun HomeScreen(vm: HomeViewModel, onPlay: (PlaybackRequest) -> Unit, onOptions: 
     /* A sheet is the disc's: closed when another disc, or none, is shown -
      * rather than coming back over the next one. */
     val shownDisc = state.selected?.let { drive ->
-        (drive.status as? DriveStatus.Ready)?.let { drive.deviceName to it.disc.key }
+        drive.disc?.let { drive.deviceName to it.key }
     }
     LaunchedEffect(shownDisc) { sheet = null }
 
@@ -112,7 +112,7 @@ fun HomeScreen(vm: HomeViewModel, onPlay: (PlaybackRequest) -> Unit, onOptions: 
      * unplugged, while the file picker was open. */
     fun stillThere(request: PlaybackRequest): Boolean = state.drives.any { drive ->
         drive.deviceName == request.disc.deviceName &&
-            (drive.status as? DriveStatus.Ready)?.disc?.key == request.disc.key
+            drive.disc?.key == request.disc.key
     }
     val pickKeys = rememberKeyFilePicker(
         onLoading = { loadingKeys = true },
@@ -225,7 +225,7 @@ fun HomeScreen(vm: HomeViewModel, onPlay: (PlaybackRequest) -> Unit, onOptions: 
             }
         }
 
-        val disc = (state.selected?.status as? DriveStatus.Ready)?.disc?.withTracksOf(state.version)
+        val disc = state.selected?.disc?.withTracksOf(state.version)
         if (disc != null) when (val open = sheet) {
             Sheet.AUDIO, Sheet.SUBTITLES -> TrackSheets(disc, state.tracks,
                 if (open == Sheet.AUDIO) TrackSheetKind.AUDIO else TrackSheetKind.SUBTITLES, form,

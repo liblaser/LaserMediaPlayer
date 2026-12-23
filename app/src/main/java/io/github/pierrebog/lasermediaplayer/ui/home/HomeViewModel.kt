@@ -13,12 +13,12 @@ import io.github.pierrebog.lasermediaplayer.disc.DiscKind
 import io.github.pierrebog.lasermediaplayer.disc.DiscRow
 import io.github.pierrebog.lasermediaplayer.disc.EpisodeInfo
 import io.github.pierrebog.lasermediaplayer.disc.MediaType
+import io.github.pierrebog.lasermediaplayer.disc.NO_BLURAY_MENU
 import io.github.pierrebog.lasermediaplayer.disc.PlayMode
 import io.github.pierrebog.lasermediaplayer.disc.VersionInfo
 import io.github.pierrebog.lasermediaplayer.disc.pickVariant
 import io.github.pierrebog.lasermediaplayer.disc.withTracksOf
 import io.github.pierrebog.lasermediaplayer.drive.Drive
-import io.github.pierrebog.lasermediaplayer.drive.DriveStatus
 import io.github.pierrebog.lasermediaplayer.resume.ResumePoint
 import io.github.pierrebog.lasermediaplayer.resume.TrackChoice
 import io.github.pierrebog.lasermediaplayer.settings.LookupSettings
@@ -43,7 +43,7 @@ import kotlin.time.Duration.Companion.days
 data class PlaybackRequest(
     val disc: DiscInfo,
     val row: DiscRow,
-    /** Media options, e.g. ":no-bluray-menu". */
+    /** Media options, e.g. [NO_BLURAY_MENU]. */
     val options: List<String>,
     /** Where to start, or null for the start (or the menus). */
     val resume: ResumePoint?,
@@ -166,8 +166,7 @@ class HomeViewModel(private val app: LaserApp) : ViewModel() {
             app.drives.drives.collect { drives ->
                 val key = browse.value.discKey ?: return@collect
                 if (drives.none { drive ->
-                        (drive.status as? DriveStatus.Ready)?.disc
-                            ?.let { it.kind == DiscKind.DATA && it.key == key } == true }) {
+                        drive.disc?.let { it.kind == DiscKind.DATA && it.key == key } == true }) {
                     listing?.cancel()
                     browse.value = Browse()
                 }
@@ -186,9 +185,9 @@ class HomeViewModel(private val app: LaserApp) : ViewModel() {
     ) { drives, probing, name, (folders, hide), (defaults, lookups, blurayMenus, newer) ->
         /* The chosen drive while it is there, else the first with a disc. */
         val selected = drives.firstOrNull { it.deviceName == name }
-            ?: drives.firstOrNull { it.status is DriveStatus.Ready }
+            ?: drives.firstOrNull { it.disc != null }
             ?: drives.firstOrNull()
-        val disc = (selected?.status as? DriveStatus.Ready)?.disc
+        val disc = selected?.disc
         val episode = disc?.let { episodeFor(it) }
         /* A series' episodes are not a film's versions. */
         val version = disc?.takeIf { episode == null }?.let { versionFor(it) }
@@ -270,7 +269,7 @@ class HomeViewModel(private val app: LaserApp) : ViewModel() {
     private fun inEpisode(point: ResumePoint, episode: EpisodeInfo?): Boolean {
         if (episode == null || point.title < 0) return true
         return when {
-            ":no-bluray-menu" in point.options -> point.title == episode.title
+            NO_BLURAY_MENU in point.options -> point.title == episode.title
             point.mode == PlayMode.NO_MENUS -> point.title == episode.title - 1
             else -> true
         }
@@ -415,7 +414,7 @@ class HomeViewModel(private val app: LaserApp) : ViewModel() {
         val variant = pickVariant(state.version?.variants ?: disc.variants,
                                   state.tracks.audioId, state.tracks.subtitleId)
         val dvdNoMenus = row.kind == DiscKind.DVD_VIDEO && row.mode == PlayMode.NO_MENUS
-        val bdNoMenus = row.kind == DiscKind.BLURAY && ":no-bluray-menu" in options
+        val bdNoMenus = row.kind == DiscKind.BLURAY && NO_BLURAY_MENU in options
         /* A series' episode chosen, played alone: remembered as played. */
         val episode = state.episode?.takeIf { resume == null && (dvdNoMenus || bdNoMenus) }
         episode?.let { app.resume.saveEpisode(disc, it.title) }
@@ -434,7 +433,7 @@ class HomeViewModel(private val app: LaserApp) : ViewModel() {
 
     private fun noMenus(disc: DiscInfo): Triple<DiscRow?, List<String>, ResumePoint?> =
         if (disc.kind == DiscKind.BLURAY)
-            Triple(disc.rows.first(), listOf(":no-bluray-menu"), null)
+            Triple(disc.rows.first(), listOf(NO_BLURAY_MENU), null)
         else
             Triple(disc.rows.firstOrNull { it.mode == PlayMode.NO_MENUS }, emptyList(), null)
 

@@ -15,6 +15,7 @@ import io.github.pierrebog.lasermediaplayer.LaserApp
 import io.github.pierrebog.lasermediaplayer.disc.CompanionFile
 import io.github.pierrebog.lasermediaplayer.disc.DiscKind
 import io.github.pierrebog.lasermediaplayer.disc.LaserMrl
+import io.github.pierrebog.lasermediaplayer.disc.NO_BLURAY_MENU
 import io.github.pierrebog.lasermediaplayer.disc.PlayMode
 import io.github.pierrebog.lasermediaplayer.drive.DriveConnections
 import io.github.pierrebog.lasermediaplayer.drive.LaserDrive
@@ -230,7 +231,7 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
      * up, and the menus decide the tracks - the choice is not applied, but in
      * [choiceTitle]. */
     val hasDiscMenu = kind.isFilm &&
-        request.row.mode == PlayMode.MENUS && ":no-bluray-menu" !in request.options
+        request.row.mode == PlayMode.MENUS && NO_BLURAY_MENU !in request.options
 
     private var started = false
     private var mediaSet = false
@@ -324,7 +325,7 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
             }
             val start = chosen ?: request.disc.blurayMainTitle
                 ?.takeIf { request.resume?.let { it.title >= 0 } != false }
-            if (":no-bluray-menu" !in request.options || start == null) -1
+            if (NO_BLURAY_MENU !in request.options || start == null) -1
             else request.resume?.title?.takeIf { it >= 0 } ?: start
         }
         else -> -1
@@ -361,28 +362,21 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
         if (hasDiscMenu && kind == DiscKind.BLURAY) main.postDelayed(menuWatch, MENU_WATCH_MS)
         prepareWait()
 
-        /* A data disc's files: one media each, played one after the other
-         * as a CD's tracks are (subItems), from the one asked for. */
         if (kind == DiscKind.DATA) {
-            val fd = connection?.fileDescriptor ?: return
+            /* A data disc's files: one media each, played one after the
+             * other as a CD's tracks are (subItems), from the one asked
+             * for. */
             val files = request.files.map { file ->
-                Media(app.engine.libVlc, LaserMrl.dataFile(fd, file.path).toUri()).also(::addOptions)
+                Media(app.engine.libVlc, LaserMrl.dataFile(driveFd, file.path).toUri()).also(::addOptions)
             }
             subItems = files
             player.media = files[firstFile]
-            mediaSet = true
-            if (layout != null) attach(layout)
-            player.setVideoTitleDisplay(MediaPlayer.Position.Disable, 0)
-            player.setEventListener(::onEvent)
-            player.play()
-            Log.d(LASER_TAG, "playing $mrl, ${files.size} file(s)")
-            return
+        } else {
+            val media = Media(app.engine.libVlc, mrl.toUri())
+            addOptions(media)
+            player.media = media
+            media.release()
         }
-
-        val media = Media(app.engine.libVlc, mrl.toUri())
-        addOptions(media)
-        player.media = media
-        media.release()
         mediaSet = true
 
         if (layout != null) attach(layout)
@@ -390,7 +384,8 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
         player.setVideoTitleDisplay(MediaPlayer.Position.Disable, 0)
         player.setEventListener(::onEvent)
         player.play()
-        Log.d(LASER_TAG, "playing $mrl ${request.options}")
+        Log.d(LASER_TAG, "playing $mrl " +
+              if (kind == DiscKind.DATA) "(${request.files.size} file(s))" else "${request.options}")
     }
 
     /*
@@ -673,9 +668,12 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
             player.navigate(NAVIGATE_POPUP)
             return
         }
-        val menu = player.titles?.indexOfFirst { it.isMenu } ?: -1
+        val menu = menuTitle()
         if (menu >= 0) player.title = menu
     }
+
+    /* A DVD's menus, a title to dvdnav; -1 if there is none. */
+    private fun menuTitle(): Int = player.titles?.indexOfFirst { it.isMenu } ?: -1
 
     /**
      * In a DVD's menu, back to the film where it was left: dvdnav's menu
@@ -687,7 +685,7 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
         if (finished || kind != DiscKind.DVD_VIDEO || !_state.value.inMenu) return
         askedMenuTitle = -1
         _state.update { it.copy(filmBehind = false) }
-        val menu = player.titles?.indexOfFirst { it.isMenu } ?: -1
+        val menu = menuTitle()
         if (menu >= 0 && player.title == menu) {
             Log.d(LASER_TAG, "menu: back to the film")
             player.chapter = DVD_MENU_RESUME
@@ -1253,7 +1251,7 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
      * A data disc is never resumed. */
     private fun markEnded() {
         if (kind != DiscKind.DATA) {
-            request.disc.let { app.resume.savePoint(it, ResumePoint(-1, 0, 0)) }
+            app.resume.savePoint(request.disc, ResumePoint(-1, 0, 0))
             playedVersion?.let { app.resume.savePoint(request.disc, ResumePoint(-1, 0, 0), it) }
         }
         endWait()
@@ -1276,9 +1274,7 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
         if (!titleReached || title < 0) return false
         Log.d(LASER_TAG, "title $titleToPlay played, not going on to title $title")
         player.pause()
-        request.disc.let { app.resume.savePoint(it, ResumePoint(-1, 0, 0)) }
-        playedVersion?.let { app.resume.savePoint(request.disc, ResumePoint(-1, 0, 0), it) }
-        _state.update { it.copy(playing = false, ended = true) }
+        markEnded()
         return true
     }
 
@@ -1595,7 +1591,7 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
             DiscKind.DVD_VIDEO -> player.title
             else -> -1
         }
-        val options = if (bdMenus) request.options + ":no-bluray-menu" else request.options
+        val options = if (bdMenus) request.options + NO_BLURAY_MENU else request.options
         /* A version's point is its own, and the version the one shown next:
          * the disc screen shows the point of the version chosen. */
         val length = player.length
@@ -1649,7 +1645,7 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
         if (title < 0 || request.disc.versions.isEmpty()) return null
         val number = when (kind) {
             DiscKind.DVD_VIDEO -> if (request.row.mode == PlayMode.MENUS) title else title + 1
-            DiscKind.BLURAY -> if (":no-bluray-menu" in request.options) title else return null
+            DiscKind.BLURAY -> if (NO_BLURAY_MENU in request.options) title else return null
             else -> return null
         }
         /* A localised title is its version's */
@@ -1735,6 +1731,10 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
         if (current != mode) player.stereoMode = mode
     }
 
+    /* The disc's tracks: id and language. */
+    private val audioLanguages = request.disc.audioTracks.map { it.id to it.language }
+    private val subtitleLanguages = request.disc.subtitleTracks.map { it.id to it.language }
+
     /**
      * Selects the tracks chosen, in every title played without the menus;
      * with them, only in [choiceTitle].
@@ -1752,12 +1752,10 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
         val title = player.title
         if (hasDiscMenu && title != choiceTitle) return
         val choice = _state.value.tracks
-        val disc = request.disc
 
         val audioId = choice.audioId
         if (audioId != null && audioTitle != title &&
-            selectTrack(IMedia.Track.Type.Audio, audioId, disc.audioTracks.map { it.id to it.language },
-                        title, "audio"))
+            selectTrack(IMedia.Track.Type.Audio, audioId, audioLanguages, title, "audio"))
             audioTitle = title
 
         val subtitleId = choice.subtitleId
@@ -1767,8 +1765,7 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
             subtitleTitle = title
         }
         if (subtitleId != null && subtitleTitle != title &&
-            selectTrack(IMedia.Track.Type.Text, subtitleId, disc.subtitleTracks.map { it.id to it.language },
-                        title, "subtitles"))
+            selectTrack(IMedia.Track.Type.Text, subtitleId, subtitleLanguages, title, "subtitles"))
             subtitleTitle = title
     }
 
@@ -1799,13 +1796,12 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
         /* The disc's lists are the film's: a DVD-Video or a Blu-ray. */
         if (!kind.isFilm) return
         if (_state.value.inMenu || finished) return
-        val disc = request.disc
-        if (disc.audioTracks.isEmpty() && disc.subtitleTracks.isEmpty()) return
+        if (audioLanguages.isEmpty() && subtitleLanguages.isEmpty()) return
         val audio = player.getSelectedTrack(IMedia.Track.Type.Audio)?.let { track ->
-            discTrackOf(track, IMedia.Track.Type.Audio, disc.audioTracks.map { it.id to it.language })
+            discTrackOf(track, IMedia.Track.Type.Audio, audioLanguages)
         }
         val subtitle = player.getSelectedTrack(IMedia.Track.Type.Text)?.let { track ->
-            discTrackOf(track, IMedia.Track.Type.Text, disc.subtitleTracks.map { it.id to it.language })
+            discTrackOf(track, IMedia.Track.Type.Text, subtitleLanguages)
         }
         _state.update {
             it.copy(selected = TrackChoice(audio, subtitle, it.tracks.channel, subtitlesOff = subtitle == null))

@@ -167,23 +167,21 @@ class FilmLookup(context: Context, private val settings: AppSettings) {
             if ((episodes || versions || o.optBoolean("none")) && o.optInt("lookup") < LOOKUP_VERSION) null
             else if (o.optBoolean("none")) Stored(null, null)
             else Stored(FilmInfo(o.getString("title"),
-                                 o.optString("year").ifEmpty { null },
+                                 o.text("year"),
                                  File(dir, "$id.jpg").takeIf { it.isFile }, language,
-                                 o.optString("original").ifEmpty { null },
+                                 o.text("original"),
                                  o.optBoolean("series"),
                                  episodesOf(o.optJSONArray("episodes")),
                                  o.optLong("runtime")),
-                        o.optString("poster").ifEmpty { null })
+                        o.text("poster"))
         } catch (_: Exception) {
             null
         }
     }
 
-    private fun episodesOf(array: JSONArray?): Map<Int, EpisodeName> {
-        array ?: return emptyMap()
-        return (0 until array.length()).mapNotNull { array.optJSONObject(it) }
+    private fun episodesOf(array: JSONArray?): Map<Int, EpisodeName> =
+        array.objects()
             .associate { it.getInt("title") to EpisodeName(it.getInt("number"), it.optString("name")) }
-    }
 
     private fun save(id: String, film: FilmInfo?, posterUrl: String? = null) {
         val o = if (film == null) JSONObject().put("none", true)
@@ -201,8 +199,6 @@ class FilmLookup(context: Context, private val settings: AppSettings) {
             }
         })
         try {
-            /* The cache may have been emptied since the folder was made. */
-            dir.mkdirs()
             writeAtomically(File(dir, "$id.json"), o.toString())
         } catch (e: Exception) {
             Log.w(LASER_TAG, "cannot save film $id", e)
@@ -394,8 +390,7 @@ object Tmdb {
              partial: Boolean = false): TmdbMatch? {
         val search = JSONObject(get("$API/search/movie?query=${enc(query)}" +
                                     "&language=$language&include_adult=false", key))
-        val results = search.optJSONArray("results") ?: return null
-        val candidates = (0 until minOf(results.length(), CANDIDATES)).map { results.getJSONObject(it) }
+        val candidates = search.optJSONArray("results").objects().take(CANDIDATES)
 
         val lengths = lengthsMs.filter { it > 0 }
         val mainLengthMs = lengths.firstOrNull() ?: 0
@@ -403,7 +398,7 @@ object Tmdb {
          * one's is kept. */
         val runtimes = HashMap<Int, Long>()
         val chosen = if (mainLengthMs > 0) {
-            val tolerance = max(6 * 60_000L, mainLengthMs * 8 / 100)
+            val tolerance = tolerance(mainLengthMs)
             fun runtimeOf(c: JSONObject): Long = runtimes.getOrPut(c.getInt("id")) {
                 JSONObject(get("$API/movie/${c.getInt("id")}?language=$language", key))
                     .optLong("runtime") * 60_000
@@ -425,8 +420,7 @@ object Tmdb {
                      * own tolerance - at 25 frames a second instead of 24
                      * too: PAL. */
                     val gap = lengths.mapNotNull { length -> gap(runtimeMs, length) }.minOrNull()
-                    val named = named(c.optString("title"), query) ||
-                        named(c.optString("original_title"), query)
+                    val named = c.names(FILM).any { named(it, query) }
                     Log.d(LASER_TAG, "film \"$query\": candidate \"${c.optString("title")}\" (" +
                           "${c.optString("release_date").take(4)}), ${runtimeMs / 60_000} min" +
                           (if (named) ", named so" else "") + (if (gap == null) ", no length fits" else ""))
@@ -441,20 +435,17 @@ object Tmdb {
                 best
             }
         } else {
-            candidates.firstOrNull()?.takeIf {
-                holds(it.optString("title"), query) || holds(it.optString("original_title"), query)
-            }
+            candidates.firstOrNull()?.takeIf { c -> c.names(FILM).any { holds(it, query) } }
         } ?: return null
 
+        val names = chosen.names(FILM)
         return TmdbMatch(
-            title = chosen.optString("title").ifEmpty { chosen.optString("original_title") },
-            year = chosen.optString("release_date").take(4).ifEmpty { null },
-            posterUrl = chosen.optString("poster_path").takeIf { it.startsWith("/") }?.let { IMAGES + it },
-            originalLanguage = chosen.optString("original_language").ifEmpty { null },
-            exactName = phrase(chosen.optString("title"), query) ||
-                phrase(chosen.optString("original_title"), query),
-            named = named(chosen.optString("title"), query) ||
-                named(chosen.optString("original_title"), query),
+            title = names.firstOrNull().orEmpty(),
+            year = chosen.text("release_date")?.take(4),
+            posterUrl = chosen.poster()?.let { IMAGES + it },
+            originalLanguage = chosen.text("original_language"),
+            exactName = names.any { phrase(it, query) },
+            named = names.any { named(it, query) },
             runtimeMs = runtimes[chosen.optInt("id")] ?: 0,
         )
     }
@@ -468,8 +459,10 @@ object Tmdb {
     fun gap(runtimeMs: Long, lengthMs: Long): Long? {
         if (runtimeMs <= 0 || lengthMs <= 0) return null
         return minOf(abs(runtimeMs - lengthMs), abs(runtimeMs * 24 / 25 - lengthMs))
-            .takeIf { it <= max(6 * 60_000L, lengthMs * 8 / 100) }
+            .takeIf { it <= tolerance(lengthMs) }
     }
+
+    private fun tolerance(lengthMs: Long): Long = max(6 * 60_000L, lengthMs * 8 / 100)
 
     /**
      * The series [query] names: TMDB's first answer, if its name holds all
@@ -485,13 +478,13 @@ object Tmdb {
                  episodes: List<EpisodeInfo> = emptyList(), discNumber: Int? = null): TmdbMatch? {
         val search = JSONObject(get("$API/search/tv?query=${enc(query)}" +
                                     "&language=$language&include_adult=false", key))
-        val show = search.optJSONArray("results")?.optJSONObject(0)
-            ?.takeIf { holds(it.optString("name"), query) || holds(it.optString("original_name"), query) }
-            ?: return null
-        val name = show.optString("name").ifEmpty { show.optString("original_name") }
+        val show = search.optJSONArray("results").objects().firstOrNull() ?: return null
+        val names = show.names(SHOW)
+        if (names.none { holds(it, query) }) return null
+        val name = names.first()
         var title = name
-        var year = show.optString("first_air_date").take(4).ifEmpty { null }
-        var poster = show.optString("poster_path").takeIf { it.startsWith("/") }
+        var year = show.text("first_air_date")?.take(4)
+        var poster = show.poster()
         var episodeNames = emptyMap<Int, EpisodeName>()
 
         if (season != null) {
@@ -500,9 +493,9 @@ object Tmdb {
                 JSONObject(get("$API/tv/${show.getInt("id")}/season/$season?language=$language", key))
             }.getOrNull()
             if (details != null) {
-                title = "$name – " + details.optString("name").ifEmpty { "Season $season" }
-                details.optString("air_date").take(4).takeIf { it.isNotEmpty() }?.let { year = it }
-                details.optString("poster_path").takeIf { it.startsWith("/") }?.let { poster = it }
+                title = "$name – " + (details.text("name") ?: "Season $season")
+                details.text("air_date")?.let { year = it.take(4) }
+                details.poster()?.let { poster = it }
                 if (episodes.size >= 2) episodeNames = nameEpisodes(episodes, details, discNumber)
             }
         } else if (episodes.size >= 2) {
@@ -513,21 +506,16 @@ object Tmdb {
                 ?.let { episodeNames = nameEpisodes(episodes, it, discNumber) }
         }
         return TmdbMatch(title, year, poster?.let { IMAGES + it },
-                         show.optString("original_language").ifEmpty { null },
-                         phrase(show.optString("name"), query) ||
-                             phrase(show.optString("original_name"), query),
+                         show.text("original_language"), names.any { phrase(it, query) },
                          series = true, episodes = episodeNames,
-                         named = named(show.optString("name"), query) ||
-                             named(show.optString("original_name"), query))
+                         named = names.any { named(it, query) })
     }
 
     /** The season of series [id], specials aside, if it has only one;
      * null otherwise. */
     private fun onlySeason(id: Int, language: String, key: String): JSONObject? {
         val seasons = JSONObject(get("$API/tv/$id?language=$language", key)).optJSONArray("seasons")
-            ?: return null
-        val numbers = (0 until seasons.length()).mapNotNull { seasons.optJSONObject(it) }
-            .map { it.optInt("season_number") }.filter { it >= 1 }
+        val numbers = seasons.objects().map { it.optInt("season_number") }.filter { it >= 1 }
         val only = numbers.singleOrNull() ?: return null
         return JSONObject(get("$API/tv/$id/season/$only?language=$language", key))
     }
@@ -544,8 +532,7 @@ object Tmdb {
      * [details] gives; none if it cannot be told which they are. */
     private fun nameEpisodes(episodes: List<EpisodeInfo>, details: JSONObject,
                              discNumber: Int?): Map<Int, EpisodeName> {
-        val list = details.optJSONArray("episodes") ?: return emptyMap()
-        val season = (0 until list.length()).mapNotNull { list.optJSONObject(it) }
+        val season = details.optJSONArray("episodes").objects()
             .filter { it.optInt("episode_number") > 0 }
         val start = alignEpisodes(episodes.map { it.lengthMs },
                                   season.map { it.optLong("runtime") * 60_000 }, discNumber)
@@ -554,7 +541,7 @@ object Tmdb {
         start ?: return emptyMap()
         return episodes.withIndex().associate { (i, e) ->
             val s = season[start + i]
-            e.title to EpisodeName(s.optInt("episode_number"), s.optString("name"))
+            e.title to EpisodeName(s.optInt("episode_number"), s.text("name").orEmpty())
         }
     }
 
@@ -597,6 +584,14 @@ object Tmdb {
         return null
     }
 
+    /* Where TMDB gives a film's name, or a series', and its original one. */
+    private val FILM = listOf("title", "original_title")
+    private val SHOW = listOf("name", "original_name")
+
+    private fun JSONObject.names(keys: List<String>): List<String> = keys.mapNotNull { text(it) }
+
+    private fun JSONObject.poster(): String? = text("poster_path")?.takeIf { it.startsWith("/") }
+
     /** [title] has every word of [query], case and accents aside. */
     private fun holds(title: String, query: String): Boolean {
         val wanted = words(query)
@@ -629,15 +624,12 @@ object Tmdb {
      * be reached.
      */
     fun check(key: String): Boolean? = try {
-        val connection = Http.open("$API/configuration?api_key=${enc(key)}")
-        try {
+        Http.get("$API/configuration?api_key=${enc(key)}") { connection ->
             when (connection.responseCode) {
                 HttpURLConnection.HTTP_OK -> true
                 HttpURLConnection.HTTP_UNAUTHORIZED -> false
                 else -> null
             }
-        } finally {
-            connection.disconnect()
         }
     } catch (_: Exception) {
         null
@@ -647,13 +639,10 @@ object Tmdb {
      * logged, nor shown in an exception's message. */
     private fun get(url: String, key: String): String {
         val separator = if ('?' in url) '&' else '?'
-        val connection = Http.open("$url${separator}api_key=${enc(key)}", json = true)
-        try {
+        return Http.get("$url${separator}api_key=${enc(key)}", json = true) { connection ->
             val code = connection.responseCode
             if (code != HttpURLConnection.HTTP_OK) throw IllegalStateException("TMDB: HTTP $code")
-            return connection.inputStream.bufferedReader().use { it.readText() }
-        } finally {
-            connection.disconnect()
+            connection.text()
         }
     }
 
