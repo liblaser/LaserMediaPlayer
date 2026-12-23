@@ -5,6 +5,8 @@
 # what the app needs where its build takes it:
 #
 #   app/libs/libvlc-release.aar        libVLC, its JNI and Java parts
+#   app/libs/libvlc-classes.jar        its Java part alone, kept in git: GitHub
+#                                      compiles and tests the app with it
 #   app/src/main/assets/bdj/*.jar      libbluray's BD-J classes
 #
 # Run from anywhere, after "git submodule update --init":
@@ -22,7 +24,7 @@
 # JAVA_HOME, or java in the PATH - and the Android SDK the app builds with:
 # ANDROID_HOME, else the app's local.properties' sdk.dir. GRADLE, if set, is
 # the Gradle command to build the AAR with - F-Droid's own - instead of the
-# app's wrapper.
+# app's wrapper. And unzip.
 
 set -e
 
@@ -44,7 +46,7 @@ while [ $# -gt 0 ]; do
             shift
             ;;
         -h|--help)
-            sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'
+            sed -n '2,27p' "$0" | sed 's/^# \{0,1\}//'
             exit 0
             ;;
         *)
@@ -119,6 +121,8 @@ if [ ! -f "$1" ]; then
 fi
 mkdir -p "$ROOT/app/libs"
 cp "$1" "$ROOT/app/libs/libvlc-release.aar"
+# To commit when git shows it changed: libvlcjni's Java side has.
+unzip -p "$1" classes.jar > "$ROOT/app/libs/libvlc-classes.jar"
 
 # libbluray's BD-J classes: the same for every ABI, taken from the first.
 first=$(echo $ABIS | cut -d' ' -f1)

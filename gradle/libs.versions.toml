@@ -9,6 +9,8 @@ coroutines = "1.11.0"
 annotation = "1.11.0"
 appcompat = "1.8.0"
 media3 = "1.11.1"
+junit = "4.13.2"
+androidJson = "0.0.20131108.vaadin1"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -26,6 +28,8 @@ kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-
 
 androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "appcompat" }
 androidx-media3-session = { group = "androidx.media3", name = "media3-session", version.ref = "media3" }
+junit = { group = "junit", name = "junit", version.ref = "junit" }
+android-json = { group = "com.vaadin.external.google", name = "android-json", version.ref = "androidJson" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

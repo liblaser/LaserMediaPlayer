@@ -28,6 +28,12 @@ if (libaacs) {
                 "app/libaacs - run external/build-libaacs.sh first")
 }
 
+/* Without libVLC, asked for with -PtestsOnly: GitHub has no AAR, only the
+ * Java classes in it, enough to compile the app, test it and lint it:
+ * libvlc-classes.jar, which external/build-libvlc.sh writes with the AAR. An
+ * APK built so plays nothing. */
+val testsOnly = providers.gradleProperty("testsOnly").isPresent
+
 /* The release key, from keystore.properties at the project's root - not in
  * git: storeFile, storePassword, keyAlias, keyPassword. Without it, a
  * release build comes out unsigned. */
@@ -101,6 +107,11 @@ android {
          * looked for (NativeEnvironment). */
         jniLibs.useLegacyPackaging = true
     }
+    testOptions {
+        /* The tests run on the PC, where Android's classes are empty: they
+         * answer 0 or null - a log, the version - rather than fail. */
+        unitTests.isReturnDefaultValues = true
+    }
     /* libaacs.so beside libVLC's libraries. */
     if (libaacs) sourceSets.getByName("main") {
         jniLibs.directories.add("libaacs")
@@ -116,7 +127,11 @@ kotlin {
 dependencies {
     /* libVLC 4 built by libvlcjni with laser, liblaser, libdvdcss and
      * libaacs support - see app/libs/README.md. */
-    implementation(files("libs/libvlc-release.aar"))
+    if (testsOnly) {
+        compileOnly(files("libs/libvlc-classes.jar"))
+        testImplementation(files("libs/libvlc-classes.jar"))
+    } else
+        implementation(files("libs/libvlc-release.aar"))
     implementation(libs.androidx.annotation)
 
     implementation(libs.androidx.core.ktx)
@@ -133,4 +148,8 @@ dependencies {
     /* The player's media session: system controls, media keys, headsets. */
     implementation(libs.androidx.media3.session)
     debugImplementation(libs.androidx.compose.ui.tooling)
+
+    testImplementation(libs.junit)
+    /* Android's own JSON classes: the usual ones treat a null otherwise. */
+    testImplementation(libs.android.json)
 }
