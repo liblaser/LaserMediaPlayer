@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What Android backs up, and copies to a new device, from Android 12 on -
+     see backup_rules.xml before it. The key file is copied too: a transfer
+     has no size limit. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="sharedpref" path="." />
+        <include domain="file" path="androidx.appcompat.app.AppCompatDelegate.application_locales_record_file" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="sharedpref" path="." />
+        <include domain="file" path="androidx.appcompat.app.AppCompatDelegate.application_locales_record_file" />
+        <include domain="file" path="aacs/KEYDB.cfg" />
+    </device-transfer>
+</data-extraction-rules>

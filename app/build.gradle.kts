@@ -60,7 +60,9 @@ android {
         applicationId = "io.github.pierrebog.lasermediaplayer"
         minSdk = 23
         targetSdk = 37
-        versionCode = 2
+        /* One more at each release: Android and F-Droid tell a newer version
+         * by it, not by its name. */
+        versionCode = 3
         versionName = appVersion
         buildConfigField("boolean", "UPDATE_CHECK", (!fdroid).toString())
         buildConfigField("boolean", "LIBAACS_BUNDLED", libaacs.toString())

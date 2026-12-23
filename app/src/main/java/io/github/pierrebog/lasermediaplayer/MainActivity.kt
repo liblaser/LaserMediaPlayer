@@ -38,7 +38,7 @@ import io.github.pierrebog.lasermediaplayer.ui.theme.LightPalette
  * recreated on rotation (see android:configChanges), so playback survives
  * it; a change of language recreates it, from the options screen.
  *
- * An AppCompatActivity for AppCompat's per-app language, down to Android 5.
+ * An AppCompatActivity for AppCompat's per-app language, before Android 13 too.
  */
 class MainActivity : AppCompatActivity() {
 

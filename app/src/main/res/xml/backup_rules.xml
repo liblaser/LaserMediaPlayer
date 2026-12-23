@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What Android backs up, before Android 12 - see data_extraction_rules.xml
+     from it on: the options and what is remembered of each disc, and the
+     app's language, which AppCompat keeps in a file. Nothing else: KEYDB.cfg
+     alone can exceed the 25 MB a backup may hold, and the backup then fails
+     whole. -->
+<full-backup-content>
+    <include domain="sharedpref" path="." />
+    <include domain="file" path="androidx.appcompat.app.AppCompatDelegate.application_locales_record_file" />
+</full-backup-content>
