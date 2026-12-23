@@ -10,6 +10,8 @@ XXXX-XX-XX: Version 0.2.4
     - Keep the dubs and subtitles of every copy of a Blu-ray movie (from Kodi)
     - Avoid copies with a picture-in-picture commentary of a Blu-ray movie (from Kodi)
     - Add Czech, Danish, European Portuguese, Norwegian, Polish, Romanian, Russian, Swedish and Ukrainian UI translations
+    - Fix the version chosen on some multi-cut Blu-ray discs not being remembered
+    - Update liblaser to version 0.5.0
 
 2026-12-18: Version 0.2.3
     - Add Romanian as a possible default audio and subtitle language (issue #5)

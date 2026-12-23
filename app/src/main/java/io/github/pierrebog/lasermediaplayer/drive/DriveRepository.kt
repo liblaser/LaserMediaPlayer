@@ -169,6 +169,8 @@ class DriveRepository(
                         _unreadable.update { it - name }
                         declined -= name
                         notDrives -= name
+                        waking -= name
+                        wakeRetried -= name
                         /* The watch lets go of the token before the
                          * descriptor goes. */
                         val watcher = watchers.remove(name)

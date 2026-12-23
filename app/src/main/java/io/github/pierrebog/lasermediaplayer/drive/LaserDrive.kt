@@ -8,7 +8,7 @@ package io.github.pierrebog.lasermediaplayer.drive
  * so the descriptor here is the same token classification and playback use.
  *
  * Every call blocks on USB commands - up to seconds on a drive that stops
- * answering, and [acquire] waits for the drive to be ready: never on the
+ * answering, and [claim] waits for the drive to be ready: never on the
  * main thread.
  */
 object LaserDrive {
@@ -47,9 +47,6 @@ object LaserDrive {
         LASER_ERR_NOT_OPTICAL -> Claim.NOT_OPTICAL
         else -> Claim.FAILED
     }
-
-    /** [claim], whatever the reason it failed. */
-    fun acquire(fd: Int): Boolean = claim(fd) == Claim.OK
 
     fun release(fd: Int) = nativeRelease(fd)
 

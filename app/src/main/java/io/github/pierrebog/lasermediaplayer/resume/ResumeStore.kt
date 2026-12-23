@@ -11,8 +11,8 @@ import io.github.pierrebog.lasermediaplayer.settings.enumOrNull
  * resume it.
  *
  * @param title the libVLC title playing: a DVD or Blu-ray is a set of titles,
- *              and a time means nothing without its title. On an audio CD,
- *              the track index. -1 when the disc has none (VCD).
+ *              and a time means nothing without its title. -1 when the disc
+ *              has none (VCD).
  * @param timeMs position in that title
  * @param lengthMs that title's length, for the progress bar
  * @param mode and [options]: how the disc was being played. Title numbers
@@ -122,10 +122,10 @@ class ResumeStore(context: Context) {
         }
     }
 
-    /** The version chosen for [disc], by its title number; null if none
-     * was. */
+    /** The version chosen for [disc], by its title number - from 1 on a DVD,
+     * from 0 on a Blu-ray; null if none was. */
     fun version(disc: DiscInfo): Int? =
-        prefs.getInt("${disc.key}|version", -1).takeIf { it >= 1 }
+        prefs.getInt("${disc.key}|version", -1).takeIf { it >= 0 }
 
     fun saveVersion(disc: DiscInfo, title: Int) {
         prefs.edit { putInt("${disc.key}|version", title) }

@@ -199,8 +199,8 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
     val state: StateFlow<PlayerUi> = _state.asStateFlow()
 
     /* The order the audio screen's tracks play in. Its round starts from the
-     * first track played - the one resumed, the file chosen, else the
-     * first - once known ([orderStarted]). */
+     * first track played - the file chosen, else the first - once known
+     * ([orderStarted]). */
     private val order = PlayOrder().apply {
         val ui = _state.value
         repeat = ui.repeat
@@ -221,8 +221,9 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
     /** A VCD: its chapters are its tracks. */
     val isVcd = kind == DiscKind.VIDEO_CD
 
-    /** The disc's menu can be called up: a DVD or a Blu-ray played with its
-     * menus. */
+    /** A DVD or a Blu-ray played with its menus: the disc's menu can be called
+     * up, and the menus decide the tracks - the choice is not applied, but in
+     * [choiceTitle]. */
     val hasDiscMenu = kind.isFilm &&
         request.row.mode == PlayMode.MENUS && ":no-bluray-menu" !in request.options
 
@@ -256,9 +257,6 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
      * again in each title. */
     private var audioTitle: Int? = null
     private var subtitleTitle: Int? = null
-    /* A DVD or a Blu-ray played with its menus: the menus decide the
-     * tracks, and the choice is not applied - but in [choiceTitle]. */
-    private val menusPlay = hasDiscMenu
     /* With the menus, the one title the choice applies to: the title a DVD
      * resumes, which skips the menus, or the one a track was picked in
      * during playback. Until a menu comes up after it has been reached: the
@@ -277,8 +275,6 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
     /* A data disc's video file, or disc image: its tracks are libVLC's, and
      * the files accompanying it are added to them (see addNextSlave()). */
     private val fileMode = _state.value.fileTracks != null
-    /* The drive's descriptor, for the accompanying files' MRLs. */
-    private var dataFd = -1
     /* The accompanying files still to add, one at a time: the tracks a
      * slave brings are told from the file's by appearing after it is added. */
     private val slavesToAdd = ArrayDeque(request.companions)
@@ -364,7 +360,6 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
          * as a CD's tracks are (subItems), from the one asked for. */
         if (kind == DiscKind.DATA) {
             val fd = connection?.fileDescriptor ?: return
-            dataFd = fd
             val files = request.files.map { file ->
                 Media(app.engine.libVlc, LaserMrl.dataFile(fd, file.path).toUri()).also(::addOptions)
             }
@@ -402,7 +397,7 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
      * choice was made in.
      */
     private fun chosenAudioLanguage(): String? {
-        if (menusPlay) return null
+        if (hasDiscMenu) return null
         val id = request.tracks.audioId ?: return null
         return request.disc.audioTracks.firstOrNull { it.id == id }?.language
             ?.takeIf { it.isNotBlank() && it != "und" }
@@ -926,7 +921,7 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
         if (choice.subtitleId != previous.subtitleId || choice.subtitlesOff != previous.subtitlesOff)
             subtitleTitle = null
         /* With the menus, a pick applies to the title playing. */
-        if (menusPlay) {
+        if (hasDiscMenu) {
             choiceTitle = player.title
             choiceReached = true
         }
@@ -973,7 +968,7 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
         slaveAwaited = next
         slaveKnown = player.getTracks(type)?.map { it.id }?.toSet().orEmpty()
         val added = player.addSlave(if (next.audio) IMedia.Slave.Type.Audio else IMedia.Slave.Type.Subtitle,
-                                    LaserMrl.dataFile(dataFd, next.entry.path).toUri(), false)
+                                    LaserMrl.dataFile(driveFd, next.entry.path).toUri(), false)
         Log.d(LASER_TAG, "${next.entry.name}: added as a slave ($added), language ${next.language}")
         if (!added) {
             slaveAwaited = null
@@ -1462,10 +1457,9 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
                 ui.copy(playlist = namedPlaylist(found.map { it.duration.coerceAtLeast(0) }))
             }
             syncOrder()
-            /* On a CD, a resume point's title is the track index. Else the
-             * first track, or with shuffle, the first of the order's draw. */
-            playSubItem(request.resume?.title?.takeIf { it in found.indices }
-                ?: firstOfOrder()?.takeIf { it in found.indices } ?: 0)
+            /* The first track, or with shuffle, the first of the order's
+             * draw. */
+            playSubItem(firstOfOrder()?.takeIf { it in found.indices } ?: 0)
             return true
         }
         /* The order's next track, the list's first again with repeat. */
@@ -1516,14 +1510,6 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
             resumeApplied = true
             return
         }
-        if (kind == DiscKind.CD_AUDIO) {
-            /* Not before the track itself is playing; playNextSubItem()
-             * started from the saved one. */
-            if (subItems == null) return
-            resumeApplied = true
-            player.time = point.timeMs
-            return
-        }
         resumeApplied = true
         if (point.title >= 0) {
             player.title = point.title
@@ -1534,7 +1520,7 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
         }
         /* A DVD resumed with its menus: the menus are skipped, and the
          * choice applies to that title. */
-        if (menusPlay && point.title >= 0) {
+        if (hasDiscMenu && point.title >= 0) {
             choiceTitle = point.title
             choiceReached = false
         }
@@ -1543,7 +1529,7 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
          * only moves its virtual machine: a time seek before the title's
          * first block is read fails, and playback with it. The time is set
          * once the title plays. */
-        if (menusPlay && kind == DiscKind.DVD_VIDEO && point.title >= 0 &&
+        if (hasDiscMenu && kind == DiscKind.DVD_VIDEO && point.title >= 0 &&
             point.title != player.title) {
             pendingResumeMs = point.timeMs
             pendingResumeTitle = point.title
@@ -1582,7 +1568,7 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
          * playlist playing, resumed without the menus, where each playlist is
          * a title of its own: found again by its length, as no number is
          * shared between the two ways of playing. */
-        val bdMenus = menusPlay && kind == DiscKind.BLURAY
+        val bdMenus = hasDiscMenu && kind == DiscKind.BLURAY
         val title = when (kind) {
             DiscKind.BLURAY -> if (bdMenus) -1 else player.title
             DiscKind.DVD_VIDEO -> player.title
@@ -1682,7 +1668,7 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
         val asked = askedMenuTitle >= 0
         _state.update { it.copy(inMenu = inMenu, popup = asked && kind == DiscKind.BLURAY,
                                 filmBehind = asked && kind == DiscKind.DVD_VIDEO) }
-        if (menusPlay && choiceTitle != null) {
+        if (hasDiscMenu && choiceTitle != null) {
             if (current == choiceTitle && !inMenu) choiceReached = true
             /* A menu after it: from then on, the menus decide. */
             else if (inMenu && choiceReached) choiceTitle = null
@@ -1743,7 +1729,7 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
     private fun applyTracks() {
         if (_state.value.inMenu) return
         val title = player.title
-        if (menusPlay && title != choiceTitle) return
+        if (hasDiscMenu && title != choiceTitle) return
         val choice = _state.value.tracks
         val disc = request.disc
 
