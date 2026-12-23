@@ -6,6 +6,7 @@ import android.content.SharedPreferences
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
 import java.io.File
+import java.lang.reflect.InvocationHandler
 import java.lang.reflect.Proxy
 
 /** What the app's stores ask of a context: folders, under [root], and
@@ -32,7 +33,7 @@ private fun fakePreferences(): SharedPreferences {
 
     fun editor(): SharedPreferences.Editor {
         val changes = ArrayList<() -> Unit>()
-        return proxy { self, name, args ->
+        return proxy(SharedPreferences.Editor::class.java) { self, name, args ->
             when (name) {
                 "commit", "apply" -> {
                     changes.forEach { it() }
@@ -48,7 +49,7 @@ private fun fakePreferences(): SharedPreferences {
         }
     }
 
-    return proxy { _, name, args ->
+    return proxy(SharedPreferences::class.java) { _, name, args ->
         when (name) {
             "edit" -> editor()
             "contains" -> args[0] in values
@@ -58,7 +59,9 @@ private fun fakePreferences(): SharedPreferences {
     }
 }
 
-private inline fun <reified T> proxy(crossinline call: (self: Any, name: String, args: Array<Any?>) -> Any?): T =
-    Proxy.newProxyInstance(T::class.java.classLoader, arrayOf(T::class.java)) { self, method, args ->
-        call(self, method.name, args ?: emptyArray())
-    } as T
+private fun <T : Any> proxy(type: Class<T>, call: (self: Any, name: String, args: Array<out Any?>) -> Any?): T {
+    val handler = InvocationHandler { self, method, args ->
+        call(self, method.name, args ?: emptyArray<Any?>())
+    }
+    return type.cast(Proxy.newProxyInstance(type.classLoader, arrayOf<Class<*>>(type), handler))!!
+}
