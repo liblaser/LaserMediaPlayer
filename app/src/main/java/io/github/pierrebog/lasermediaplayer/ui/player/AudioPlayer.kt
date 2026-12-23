@@ -2,10 +2,6 @@ package io.github.pierrebog.lasermediaplayer.ui.player
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -33,7 +29,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
@@ -56,6 +51,9 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.pierrebog.lasermediaplayer.R
 import io.github.pierrebog.lasermediaplayer.ui.FormFactor
+import io.github.pierrebog.lasermediaplayer.ui.buttonClick
+import io.github.pierrebog.lasermediaplayer.ui.focusFrame
+import io.github.pierrebog.lasermediaplayer.ui.rememberFocus
 import io.github.pierrebog.lasermediaplayer.ui.home.DiscSpinner
 import io.github.pierrebog.lasermediaplayer.ui.home.PlaybackRequest
 import io.github.pierrebog.lasermediaplayer.ui.home.discTitle
@@ -346,23 +344,13 @@ private fun TrackTransport(ui: PlayerUi, controller: PlayerController, small: Dp
 @Composable
 private fun ToggleCircle(@DrawableRes icon: Int, description: String, on: Boolean, size: Dp,
                          onToggle: () -> Unit) {
-    val interaction = remember { MutableInteractionSource() }
-    val focused by interaction.collectIsFocusedAsState()
+    val (interaction, focused) = rememberFocus()
     Box(
         Modifier
             .size(size)
-            .clip(CircleShape)
-            .background(when {
-                focused -> LaserColors.Text
-                on -> LaserColors.Accent.copy(alpha = 0.14f)
-                else -> Color.Transparent
-            })
-            .border(1.dp,
-                    when {
-                        focused -> LaserColors.Text
-                        on -> LaserColors.Accent
-                        else -> LaserColors.Border
-                    }, CircleShape)
+            .focusFrame(focused, CircleShape,
+                        fill = if (on) LaserColors.Accent.copy(alpha = 0.14f) else Color.Transparent,
+                        edge = if (on) LaserColors.Accent else LaserColors.Border)
             .toggleable(value = on, interactionSource = interaction, indication = null,
                         role = Role.Switch, onValueChange = { onToggle() })
             .semantics { contentDescription = description },
@@ -400,23 +388,17 @@ private fun TrackList(ui: PlayerUi, controller: PlayerController, rowHeight: Dp,
 @Composable
 private fun TrackRow(index: Int, title: String, durationMs: Long, current: Boolean,
                      playing: Boolean, height: Dp, fontSize: TextUnit, onClick: () -> Unit) {
-    val interaction = remember { MutableInteractionSource() }
-    val focused by interaction.collectIsFocusedAsState()
+    val (interaction, focused) = rememberFocus()
     val text = if (focused) LaserColors.Background else LaserColors.Text
     val muted = if (focused) LaserColors.CaseFrame else LaserColors.Muted
     Row(
         Modifier
             .fillMaxWidth()
             .height(height)
-            .clip(RoundedCornerShape(8.dp))
-            .background(when {
-                focused -> LaserColors.Text
-                current -> LaserColors.AccentSurface
-                else -> Color.Transparent
-            })
+            .focusFrame(focused, RoundedCornerShape(8.dp),
+                        fill = if (current) LaserColors.AccentSurface else Color.Transparent)
             .semantics { selected = current }
-            .clickable(interactionSource = interaction, indication = null,
-                       role = Role.Button, onClick = onClick)
+            .buttonClick(interaction, onClick = onClick)
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),

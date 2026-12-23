@@ -77,6 +77,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import io.github.pierrebog.lasermediaplayer.R
 import io.github.pierrebog.lasermediaplayer.disc.DiscKind
+import io.github.pierrebog.lasermediaplayer.ui.CircleButton
 import io.github.pierrebog.lasermediaplayer.ui.FormFactor
 import io.github.pierrebog.lasermediaplayer.ui.home.DiscSpinner
 import io.github.pierrebog.lasermediaplayer.ui.home.FileTrackSheets

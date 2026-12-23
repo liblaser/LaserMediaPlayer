@@ -6,10 +6,7 @@ import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,7 +27,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,7 +39,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -54,7 +49,11 @@ import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import io.github.pierrebog.lasermediaplayer.BuildConfig
 import io.github.pierrebog.lasermediaplayer.R
-import io.github.pierrebog.lasermediaplayer.ui.home.CircleIconButton
+import io.github.pierrebog.lasermediaplayer.ui.CircleButton
+import io.github.pierrebog.lasermediaplayer.ui.buttonClick
+import io.github.pierrebog.lasermediaplayer.ui.card
+import io.github.pierrebog.lasermediaplayer.ui.focusFrame
+import io.github.pierrebog.lasermediaplayer.ui.rememberFocus
 import io.github.pierrebog.lasermediaplayer.ui.theme.BodyFamily
 import io.github.pierrebog.lasermediaplayer.ui.theme.DisplayFamily
 import io.github.pierrebog.lasermediaplayer.ui.theme.FocusColors
@@ -133,25 +132,14 @@ private fun AppInfo(metrics: OptionsMetrics, modifier: Modifier) {
  * row of its own on the phone's page. */
 @Composable
 private fun LicenceButton(metrics: OptionsMetrics, fill: Boolean, onClick: () -> Unit) {
-    val interaction = remember { MutableInteractionSource() }
-    val focused by interaction.collectIsFocusedAsState()
-    val shape = RoundedCornerShape(if (fill) 12.dp else 10.dp)
+    val (interaction, focused) = rememberFocus()
     Row(
         modifier = (if (fill) Modifier.fillMaxWidth() else Modifier)
             .height(56.dp)
-            .clip(shape)
-            .background(when {
-                focused -> LaserColors.Text
-                fill -> LaserColors.Card
-                else -> LaserColors.Surface
-            })
-            .border(1.dp, when {
-                focused -> Color.Transparent
-                fill -> LaserColors.Track
-                else -> LaserColors.Border
-            }, shape)
-            .clickable(interactionSource = interaction, indication = null,
-                       role = Role.Button, onClick = onClick)
+            .focusFrame(focused, RoundedCornerShape(if (fill) 12.dp else 10.dp),
+                        fill = if (fill) LaserColors.Card else LaserColors.Surface,
+                        edge = if (fill) LaserColors.Track else LaserColors.Border)
+            .buttonClick(interaction, onClick = onClick)
             .padding(horizontal = if (fill) 16.dp else 22.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(if (fill) 10.dp else 12.dp),
@@ -235,8 +223,8 @@ internal fun AboutPageScreen(page: AboutPage, metrics: OptionsMetrics, onBack: (
     ) {
         Row(verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(if (big) 24.dp else 12.dp)) {
-            CircleIconButton(R.drawable.ic_chevron_left, stringResource(R.string.back),
-                             metrics.back, onBack)
+            CircleButton(R.drawable.ic_chevron_left, stringResource(R.string.back),
+                         metrics.back, onBack, outlined = true)
             Text(stringResource(if (page == AboutPage.LICENCE) R.string.about_licence
                                 else R.string.about_other_libraries),
                  color = LaserColors.Text, fontFamily = DisplayFamily,
@@ -274,8 +262,7 @@ private fun LicenceText(big: Boolean, first: FocusRequester) {
     SourceLink(big)
     val shape = if (big) RoundedCornerShape(12.dp) else RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp)
     LazyColumn(
-        Modifier.fillMaxWidth().clip(shape).background(LaserColors.Card)
-            .border(1.dp, LaserColors.Track, shape),
+        Modifier.fillMaxWidth().card(shape),
         contentPadding = PaddingValues(start = if (big) 32.dp else 18.dp, end = if (big) 32.dp else 18.dp,
                                        top = if (big) 28.dp else 20.dp, bottom = if (big) 28.dp else 32.dp),
         verticalArrangement = Arrangement.spacedBy(if (big) 14.dp else 12.dp),
@@ -294,12 +281,10 @@ private fun LicenceText(big: Boolean, first: FocusRequester) {
 @Composable
 private fun SourceLink(big: Boolean) {
     val context = LocalContext.current
-    val interaction = remember { MutableInteractionSource() }
-    val focused by interaction.collectIsFocusedAsState()
+    val (interaction, focused) = rememberFocus()
     Box(
-        Modifier.clip(RoundedCornerShape(8.dp))
-            .background(if (focused) LaserColors.Text else Color.Transparent)
-            .clickable(interactionSource = interaction, indication = null, role = Role.Button) {
+        Modifier.focusFrame(focused, RoundedCornerShape(8.dp))
+            .buttonClick(interaction) {
                 runCatching {
                     context.startActivity(Intent(Intent.ACTION_VIEW, Credits.SOURCE.toUri())
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -345,16 +330,14 @@ private fun LibraryList(big: Boolean, first: FocusRequester) {
  * first and last items, a divider between items. */
 @Composable
 private fun LibraryItem(library: Library, big: Boolean, position: Int, count: Int, modifier: Modifier) {
-    val interaction = remember { MutableInteractionSource() }
-    val focused by interaction.collectIsFocusedAsState()
+    val (interaction, focused) = rememberFocus()
     val top = if (position == 0) 12.dp else 0.dp
     val bottom = if (position == count - 1) 12.dp else 0.dp
     val shape: Shape = RoundedCornerShape(topStart = top, topEnd = top,
                                           bottomStart = bottom, bottomEnd = bottom)
     Column(
-        modifier.fillMaxWidth().clip(shape)
-            .background(if (focused) LaserColors.Text else LaserColors.Card)
-            .border(1.dp, if (focused) Color.Transparent else LaserColors.Track, shape)
+        modifier.fillMaxWidth()
+            .focusFrame(focused, shape, fill = LaserColors.Card, edge = LaserColors.Track)
             .focusable(interactionSource = interaction)
             .padding(horizontal = if (big) 24.dp else 16.dp, vertical = if (big) 16.dp else 14.dp),
         verticalArrangement = Arrangement.spacedBy(if (big) 4.dp else 6.dp),

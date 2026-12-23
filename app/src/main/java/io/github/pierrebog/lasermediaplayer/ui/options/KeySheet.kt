@@ -2,9 +2,6 @@ package io.github.pierrebog.lasermediaplayer.ui.options
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -31,7 +28,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -39,6 +35,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.pierrebog.lasermediaplayer.R
 import io.github.pierrebog.lasermediaplayer.ui.FormFactor
+import io.github.pierrebog.lasermediaplayer.ui.buttonClick
+import io.github.pierrebog.lasermediaplayer.ui.rememberFocus
 import io.github.pierrebog.lasermediaplayer.ui.home.SheetFrame
 import io.github.pierrebog.lasermediaplayer.ui.theme.BodyFamily
 import io.github.pierrebog.lasermediaplayer.ui.theme.LaserColors
@@ -100,8 +98,7 @@ fun BoxScope.KeySheet(
 @Composable
 private fun SheetButton(text: String, primary: Boolean, enabled: Boolean, onClick: () -> Unit,
                         modifier: Modifier) {
-    val interaction = remember { MutableInteractionSource() }
-    val focused by interaction.collectIsFocusedAsState()
+    val (interaction, focused) = rememberFocus()
     val shape = RoundedCornerShape(10.dp)
     /* With the remote, only the focus fills a button. */
     val filled = focused || (primary && !keyNavigation())
@@ -113,8 +110,7 @@ private fun SheetButton(text: String, primary: Boolean, enabled: Boolean, onClic
             .clip(shape)
             .background(if (enabled) background else background.copy(alpha = 0.4f))
             .border(1.dp, if (filled) Color.Transparent else LaserColors.Border, shape)
-            .clickable(enabled = enabled, interactionSource = interaction, indication = null,
-                       role = Role.Button, onClick = onClick),
+            .buttonClick(interaction, enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Text(text, color = content, fontFamily = BodyFamily, fontSize = 17.sp,

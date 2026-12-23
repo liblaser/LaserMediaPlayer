@@ -2,10 +2,8 @@ package io.github.pierrebog.lasermediaplayer.ui.home
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -30,12 +28,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.painterResource
@@ -47,6 +43,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.pierrebog.lasermediaplayer.R
 import io.github.pierrebog.lasermediaplayer.ui.FormFactor
+import io.github.pierrebog.lasermediaplayer.ui.focusFrame
+import io.github.pierrebog.lasermediaplayer.ui.rememberFocus
 import io.github.pierrebog.lasermediaplayer.ui.theme.FocusColors
 import io.github.pierrebog.lasermediaplayer.ui.theme.LaserColors
 import io.github.pierrebog.lasermediaplayer.ui.theme.LaserType
@@ -147,24 +145,14 @@ private fun TrackRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val interaction = remember { MutableInteractionSource() }
-    val focused by interaction.collectIsFocusedAsState()
-    val shape = RoundedCornerShape(10.dp)
+    val (interaction, focused) = rememberFocus()
     Row(
         modifier = modifier
             .fillMaxWidth()
             .height(56.dp)
-            .clip(shape)
-            .background(when {
-                focused -> LaserColors.Text
-                selected -> LaserColors.AccentSurface
-                else -> LaserColors.Sheet
-            })
-            .border(1.dp, when {
-                focused -> Color.Transparent
-                selected -> LaserColors.Accent
-                else -> LaserColors.Track
-            }, shape)
+            .focusFrame(focused, RoundedCornerShape(10.dp),
+                        fill = if (selected) LaserColors.AccentSurface else LaserColors.Sheet,
+                        edge = if (selected) LaserColors.Accent else LaserColors.Track)
             .selectable(selected = selected, interactionSource = interaction,
                         indication = null, role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = 16.dp),

@@ -3,10 +3,7 @@ package io.github.pierrebog.lasermediaplayer.ui.home
 import android.annotation.SuppressLint
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -70,7 +67,12 @@ import io.github.pierrebog.lasermediaplayer.drive.DriveStatus
 import io.github.pierrebog.lasermediaplayer.resume.TrackChoice
 import io.github.pierrebog.lasermediaplayer.storage.AacsKeys
 import io.github.pierrebog.lasermediaplayer.vlc.NativeEnvironment
+import io.github.pierrebog.lasermediaplayer.ui.CircleButton
 import io.github.pierrebog.lasermediaplayer.ui.FormFactor
+import io.github.pierrebog.lasermediaplayer.ui.buttonClick
+import io.github.pierrebog.lasermediaplayer.ui.card
+import io.github.pierrebog.lasermediaplayer.ui.focusFrame
+import io.github.pierrebog.lasermediaplayer.ui.rememberFocus
 import io.github.pierrebog.lasermediaplayer.ui.rememberFormFactor
 import io.github.pierrebog.lasermediaplayer.ui.theme.BodyFamily
 import io.github.pierrebog.lasermediaplayer.ui.theme.FocusColors
@@ -288,10 +290,10 @@ private fun Header(selected: Drive?, update: AppUpdate?, form: FormFactor, onRef
             }
             if (update != null) UpdateButton(update, buttonSize, tv,
                                              full = form != FormFactor.PORTRAIT)
-            CircleIconButton(R.drawable.ic_refresh, stringResource(R.string.refresh),
-                             buttonSize, onRefresh)
-            CircleIconButton(R.drawable.ic_settings, stringResource(R.string.settings),
-                             buttonSize, onOptions)
+            CircleButton(R.drawable.ic_refresh, stringResource(R.string.refresh),
+                         buttonSize, onRefresh, outlined = true)
+            CircleButton(R.drawable.ic_settings, stringResource(R.string.settings),
+                         buttonSize, onOptions, outlined = true)
         }
         if (!tv && selected != null)
             Text(selected.label, style = LaserType.Small)
@@ -308,17 +310,15 @@ private fun Header(selected: Drive?, update: AppUpdate?, form: FormFactor, onRef
 @Composable
 private fun UpdateButton(update: AppUpdate, height: Dp, tv: Boolean, full: Boolean) {
     val uriHandler = LocalUriHandler.current
-    val interaction = remember { MutableInteractionSource() }
-    val focused by interaction.collectIsFocusedAsState()
-    val shape = RoundedCornerShape(height / 2)
+    val (interaction, focused) = rememberFocus()
     val text = stringResource(R.string.update_available, update.version)
     Row(
         Modifier
             .height(height)
-            .clip(shape)
-            .background(if (focused) LaserColors.Text else LaserColors.Accent.copy(alpha = 0.12f))
-            .border(1.dp, if (focused) Color.Transparent else LaserColors.Accent.copy(alpha = 0.6f), shape)
-            .clickable(interactionSource = interaction, indication = null, role = Role.Button) {
+            .focusFrame(focused, RoundedCornerShape(height / 2),
+                        fill = LaserColors.Accent.copy(alpha = 0.12f),
+                        edge = LaserColors.Accent.copy(alpha = 0.6f))
+            .buttonClick(interaction) {
                 runCatching { uriHandler.openUri(update.url) }
             }
             .semantics { contentDescription = text }
@@ -359,10 +359,8 @@ private fun DriveChips(drives: List<Drive>, selected: Drive?, onSelect: (Drive) 
     Row(Modifier.horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         drives.forEach { drive ->
-            val interaction = remember { MutableInteractionSource() }
-            val focused by interaction.collectIsFocusedAsState()
+            val (interaction, focused) = rememberFocus()
             val isSelected = drive.deviceName == selected?.deviceName
-            val shape = RoundedCornerShape(20.dp)
             val status = when (val s = drive.status) {
                 is DriveStatus.Ready -> discTitle(s.disc)
                 DriveStatus.Identifying -> stringResource(R.string.drive_identifying)
@@ -373,19 +371,10 @@ private fun DriveChips(drives: List<Drive>, selected: Drive?, onSelect: (Drive) 
             }
             Column(
                 Modifier
-                    .clip(shape)
-                    .background(when {
-                        focused -> LaserColors.Text
-                        isSelected -> LaserColors.AccentSurface
-                        else -> LaserColors.Background
-                    })
-                    .border(1.dp, when {
-                        focused -> Color.Transparent
-                        isSelected -> LaserColors.Accent
-                        else -> LaserColors.Border
-                    }, shape)
-                    .clickable(interactionSource = interaction, indication = null,
-                               role = Role.Tab) { onSelect(drive) }
+                    .focusFrame(focused, RoundedCornerShape(20.dp),
+                                fill = if (isSelected) LaserColors.AccentSurface else LaserColors.Background,
+                                edge = if (isSelected) LaserColors.Accent else LaserColors.Border)
+                    .buttonClick(interaction, role = Role.Tab) { onSelect(drive) }
                     .padding(horizontal = 16.dp, vertical = 8.dp),
             ) {
                 FocusColors(focused) {
@@ -496,16 +485,13 @@ private fun DiscPanel(
             }
             if (apart != null) {
                 val inset = if (tv) 16.dp else 12.dp
-                val shape = RoundedCornerShape(12.dp)
                 /* A card with its heading: each way of playing the disc in
                  * its own. */
                 val section: @Composable (Int, @Composable () -> Unit) -> Unit = { heading, content ->
                     Column(
                         Modifier
                             .fillMaxWidth()
-                            .clip(shape)
-                            .background(LaserColors.Card)
-                            .border(1.dp, LaserColors.Track, shape)
+                            .card()
                             .padding(inset),
                         verticalArrangement = Arrangement.spacedBy(gap),
                     ) {

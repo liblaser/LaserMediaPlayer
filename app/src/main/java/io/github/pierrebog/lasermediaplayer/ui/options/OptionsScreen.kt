@@ -4,10 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,7 +21,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
@@ -68,8 +63,13 @@ import io.github.pierrebog.lasermediaplayer.settings.TrackPref
 import io.github.pierrebog.lasermediaplayer.settings.languageName
 import io.github.pierrebog.lasermediaplayer.settings.trackLanguages
 import io.github.pierrebog.lasermediaplayer.storage.AacsKeys
+import io.github.pierrebog.lasermediaplayer.ui.CircleButton
 import io.github.pierrebog.lasermediaplayer.ui.FormFactor
-import io.github.pierrebog.lasermediaplayer.ui.home.CircleIconButton
+import io.github.pierrebog.lasermediaplayer.ui.SwitchMark
+import io.github.pierrebog.lasermediaplayer.ui.buttonClick
+import io.github.pierrebog.lasermediaplayer.ui.card
+import io.github.pierrebog.lasermediaplayer.ui.focusFrame
+import io.github.pierrebog.lasermediaplayer.ui.rememberFocus
 import io.github.pierrebog.lasermediaplayer.ui.home.KeyFileErrorDialog
 import io.github.pierrebog.lasermediaplayer.ui.home.KeyFileLoadingDialog
 import io.github.pierrebog.lasermediaplayer.ui.home.TrackOption
@@ -81,7 +81,6 @@ import io.github.pierrebog.lasermediaplayer.ui.theme.DisplayFamily
 import io.github.pierrebog.lasermediaplayer.ui.theme.FocusColors
 import io.github.pierrebog.lasermediaplayer.ui.theme.LaserColors
 import io.github.pierrebog.lasermediaplayer.ui.theme.keyNavigation
-import io.github.pierrebog.lasermediaplayer.ui.theme.LocalPalette
 import io.github.pierrebog.lasermediaplayer.vlc.NativeEnvironment
 import java.text.DateFormat
 import java.util.Date
@@ -147,8 +146,8 @@ fun OptionsScreen(settings: AppSettings, onBack: () -> Unit) {
         ) {
             Row(verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(if (tv) 24.dp else 12.dp)) {
-                CircleIconButton(R.drawable.ic_chevron_left, stringResource(R.string.back),
-                                 metrics.back, onBack)
+                CircleButton(R.drawable.ic_chevron_left, stringResource(R.string.back),
+                             metrics.back, onBack, outlined = true)
                 Text(stringResource(R.string.options_title), color = LaserColors.Text,
                      fontFamily = DisplayFamily, fontSize = metrics.title, lineHeight = metrics.title)
             }
@@ -270,20 +269,14 @@ private fun TabButton(
     onSelect: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val interaction = remember { MutableInteractionSource() }
-    val focused by interaction.collectIsFocusedAsState()
-    val shape = RoundedCornerShape(10.dp)
+    val (interaction, focused) = rememberFocus()
     Row(
         modifier = modifier
             .fillMaxWidth()
             .height(if (big) 56.dp else 48.dp)
-            .clip(shape)
-            .background(when {
-                focused -> LaserColors.Text
-                selected -> LaserColors.Track
-                else -> Color.Transparent
-            })
-            .border(1.dp, if (selected && !focused) LaserColors.CaseEdge else Color.Transparent, shape)
+            .focusFrame(focused, RoundedCornerShape(10.dp),
+                        fill = if (selected) LaserColors.Track else Color.Transparent,
+                        edge = if (selected) LaserColors.CaseEdge else Color.Transparent)
             .onFocusChanged { if (it.isFocused && !selected) onSelect() }
             .selectable(selected = selected, interactionSource = interaction, indication = null,
                         role = Role.Tab, onClick = onSelect)
@@ -484,9 +477,7 @@ internal fun Section(
 /** A section's rows, in one rounded block with dividers. */
 @Composable
 internal fun Rows(vararg rows: @Composable () -> Unit) {
-    val shape = RoundedCornerShape(12.dp)
-    Column(Modifier.fillMaxWidth().clip(shape).background(LaserColors.Card)
-               .border(1.dp, LaserColors.Track, shape)) {
+    Column(Modifier.fillMaxWidth().card()) {
         rows.forEachIndexed { i, row ->
             if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(LaserColors.Track))
             row()
@@ -510,15 +501,13 @@ internal fun ValueRow(
     detailOk: Boolean = false,
     onClick: () -> Unit,
 ) {
-    val interaction = remember { MutableInteractionSource() }
-    val focused by interaction.collectIsFocusedAsState()
+    val (interaction, focused) = rememberFocus()
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = if (detail != null) metrics.row + 12.dp else metrics.row)
             .rowFrame(focused)
-            .clickable(interactionSource = interaction, indication = null,
-                       role = Role.Button, onClick = onClick)
+            .buttonClick(interaction, onClick = onClick)
             .padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -542,8 +531,7 @@ private fun SwitchRow(
     detail: String? = null,
     onChange: (Boolean) -> Unit,
 ) {
-    val interaction = remember { MutableInteractionSource() }
-    val focused by interaction.collectIsFocusedAsState()
+    val (interaction, focused) = rememberFocus()
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -557,7 +545,7 @@ private fun SwitchRow(
     ) {
         FocusColors(focused) {
             RowLabel(label, detail, false, metrics, Modifier.weight(1f))
-            Switch(on, metrics)
+            SwitchMark(on, metrics.switchWidth, metrics.switchHeight)
         }
     }
 }
@@ -576,26 +564,6 @@ private fun RowLabel(label: String, detail: String?, ok: Boolean, metrics: Optio
                          tint = LaserColors.Accent, modifier = Modifier.size(metrics.detail.value.dp))
             Text(detail, color = LaserColors.Muted, fontFamily = BodyFamily, fontSize = metrics.detail)
         }
-    }
-}
-
-/** The mockups' switch: the accent track with the knob at the right when on. */
-@Composable
-private fun Switch(on: Boolean, metrics: OptionsMetrics) {
-    val dark = LocalPalette.current.dark
-    val track = if (on) LaserColors.Accent else LaserColors.CaseFrame
-    val knob = when {
-        on -> if (dark) LaserColors.Text else LaserColors.Surface
-        else -> if (dark) LaserColors.Muted else LaserColors.Surface
-    }
-    Box(
-        Modifier.size(metrics.switchWidth, metrics.switchHeight)
-            .clip(CircleShape)
-            .background(track)
-            .padding(3.dp),
-        contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart,
-    ) {
-        Box(Modifier.size(metrics.switchHeight - 6.dp).clip(CircleShape).background(knob))
     }
 }
 

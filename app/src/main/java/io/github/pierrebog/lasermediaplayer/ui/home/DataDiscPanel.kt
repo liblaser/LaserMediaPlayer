@@ -5,11 +5,7 @@ import android.text.format.Formatter
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,7 +22,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -39,7 +34,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -60,6 +54,11 @@ import io.github.pierrebog.lasermediaplayer.disc.DataEntry
 import io.github.pierrebog.lasermediaplayer.disc.DiscInfo
 import io.github.pierrebog.lasermediaplayer.disc.MediaType
 import io.github.pierrebog.lasermediaplayer.ui.FormFactor
+import io.github.pierrebog.lasermediaplayer.ui.SwitchMark
+import io.github.pierrebog.lasermediaplayer.ui.buttonClick
+import io.github.pierrebog.lasermediaplayer.ui.card
+import io.github.pierrebog.lasermediaplayer.ui.focusFrame
+import io.github.pierrebog.lasermediaplayer.ui.rememberFocus
 import io.github.pierrebog.lasermediaplayer.ui.theme.BodyFamily
 import io.github.pierrebog.lasermediaplayer.ui.theme.FocusColors
 import io.github.pierrebog.lasermediaplayer.ui.theme.keyNavigation
@@ -213,14 +212,11 @@ private fun ColumnScope.EntryList(
 
     val rowHeight = if (tv) 60.dp else 52.dp
     val textSize = if (tv) 20.sp else 16.sp
-    val shape = RoundedCornerShape(12.dp)
     val context = LocalContext.current
     Box(Modifier
         .weight(1f, fill = false)
         .fillMaxWidth()
-        .clip(shape)
-        .background(LaserColors.Card)
-        .border(1.dp, LaserColors.Track, shape)) {
+        .card()) {
         LazyColumn(state = list) {
             itemsIndexed(rows, key = { _, entry -> entry?.path ?: "..." }) { i, entry ->
                 val modifier = if (i == target) Modifier.focusRequester(focus) else Modifier
@@ -276,16 +272,14 @@ private fun EntryRow(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)?,
 ) {
-    val interaction = remember { MutableInteractionSource() }
-    val focused by interaction.collectIsFocusedAsState()
+    val (interaction, focused) = rememberFocus()
     Row(
         modifier
             .fillMaxWidth()
             .height(height)
             .background(if (focused) LaserColors.Text else Color.Transparent)
             .then(if (onClick != null)
-                      Modifier.clickable(interactionSource = interaction, indication = null,
-                                         role = Role.Button, onClick = onClick)
+                      Modifier.buttonClick(interaction, onClick = onClick)
                   else Modifier)
             .padding(horizontal = 22.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -343,15 +337,12 @@ private fun Breadcrumb(title: String, path: String, tv: Boolean, onOpen: (String
             if (last)
                 Text(name, color = LaserColors.Text, fontFamily = BodyFamily, fontSize = size, maxLines = 1)
             else {
-                val interaction = remember { MutableInteractionSource() }
-                val focused by interaction.collectIsFocusedAsState()
+                val (interaction, focused) = rememberFocus()
                 Text(name, color = if (focused) LaserColors.Background else LaserColors.Muted,
                      fontFamily = BodyFamily, fontSize = size, maxLines = 1,
                      modifier = Modifier
-                         .clip(RoundedCornerShape(6.dp))
-                         .background(if (focused) LaserColors.Text else Color.Transparent)
-                         .clickable(interactionSource = interaction, indication = null,
-                                    role = Role.Button) { onOpen(target) }
+                         .focusFrame(focused, RoundedCornerShape(6.dp))
+                         .buttonClick(interaction) { onOpen(target) }
                          .padding(horizontal = 4.dp, vertical = 2.dp))
             }
         }
@@ -361,17 +352,13 @@ private fun Breadcrumb(title: String, path: String, tv: Boolean, onOpen: (String
 /** "Lire tout le dossier": the folder's audio files, one after the other. */
 @Composable
 private fun PlayFolderButton(tv: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val interaction = remember { MutableInteractionSource() }
-    val focused by interaction.collectIsFocusedAsState()
-    val shape = RoundedCornerShape(10.dp)
+    val (interaction, focused) = rememberFocus()
     Row(
         modifier
             .height(if (tv) 52.dp else 48.dp)
-            .clip(shape)
-            .background(if (focused) LaserColors.Text else LaserColors.Surface)
-            .border(1.dp, if (focused) Color.Transparent else LaserColors.Border, shape)
-            .clickable(interactionSource = interaction, indication = null, role = Role.Button,
-                       onClick = onClick)
+            .focusFrame(focused, RoundedCornerShape(10.dp), fill = LaserColors.Surface,
+                        edge = LaserColors.Border)
+            .buttonClick(interaction, onClick = onClick)
             .padding(start = 18.dp, end = 22.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -388,14 +375,12 @@ private fun PlayFolderButton(tv: Boolean, modifier: Modifier = Modifier, onClick
 /** "Cacher les fichiers non compatibles", a switch. */
 @Composable
 private fun HideSwitch(checked: Boolean, onChange: (Boolean) -> Unit, tv: Boolean) {
-    val interaction = remember { MutableInteractionSource() }
-    val focused by interaction.collectIsFocusedAsState()
+    val (interaction, focused) = rememberFocus()
     val label = stringResource(R.string.data_hide_unreadable)
     Row(
         Modifier
             .height(48.dp)
-            .clip(RoundedCornerShape(24.dp))
-            .background(if (focused) LaserColors.Text else Color.Transparent)
+            .focusFrame(focused, RoundedCornerShape(24.dp))
             .toggleable(value = checked, interactionSource = interaction, indication = null,
                         role = Role.Switch, onValueChange = onChange)
             .semantics { contentDescription = label }
@@ -406,19 +391,7 @@ private fun HideSwitch(checked: Boolean, onChange: (Boolean) -> Unit, tv: Boolea
         FocusColors(focused) {
             Text(label, color = LaserColors.Text, fontFamily = BodyFamily,
                  fontSize = if (tv) 18.sp else 15.sp, maxLines = 1)
-            val track = RoundedCornerShape(14.dp)
-            Box(Modifier
-                .size(48.dp, 28.dp)
-                .clip(track)
-                .background(if (checked) LaserColors.Accent else LaserColors.Track)
-                .border(1.dp, if (checked) LaserColors.Accent else LaserColors.CaseEdge, track)
-                .padding(3.dp)) {
-                Box(Modifier
-                    .align(if (checked) Alignment.CenterEnd else Alignment.CenterStart)
-                    .size(20.dp)
-                    .clip(CircleShape)
-                    .background(if (checked) LaserColors.Text else LaserColors.Muted))
-            }
+            SwitchMark(checked)
         }
     }
 }

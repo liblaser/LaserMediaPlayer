@@ -16,12 +16,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -85,6 +82,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.pierrebog.lasermediaplayer.R
+import io.github.pierrebog.lasermediaplayer.ui.CircleButton
+import io.github.pierrebog.lasermediaplayer.ui.buttonClick
+import io.github.pierrebog.lasermediaplayer.ui.focusFrame
+import io.github.pierrebog.lasermediaplayer.ui.rememberFocus
 import io.github.pierrebog.lasermediaplayer.ui.home.formatTime
 import io.github.pierrebog.lasermediaplayer.ui.rememberCover
 import io.github.pierrebog.lasermediaplayer.ui.theme.LaserColors
@@ -149,8 +150,9 @@ private const val MINUTE_MS = 60_000L
 class Skip(val description: String, val enabled: Boolean, val onClick: () -> Unit)
 
 /**
- * Previous, play or pause, next - the players' transport. No skip button
- * where [previous] or [next] is null; [playFocus] takes the play button.
+ * Previous, play or pause, next - the players' transport, the play button
+ * set apart by its size only. No skip button where [previous] or [next] is
+ * null; [playFocus] takes the play button.
  */
 @Composable
 fun Transport(
@@ -181,55 +183,6 @@ fun Transport(
     }
 }
 
-/**
- * A round button, the play/pause button included - set apart by its size
- * only. The focus (remote) shows it in negative, as the other buttons:
- * filled light, the icon dark. A disabled button is faded, and can be
- * neither tapped nor focused.
- */
-@Composable
-fun CircleButton(
-    @DrawableRes icon: Int,
-    description: String,
-    size: Dp,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    outlined: Boolean = false,
-    translucent: Boolean = false,
-    enabled: Boolean = true,
-) {
-    val interaction = remember { MutableInteractionSource() }
-    val focused by interaction.collectIsFocusedAsState()
-    val background = when {
-        focused -> LaserColors.Text
-        outlined -> Color.Transparent
-        translucent -> LaserColors.Surface.copy(alpha = 0.85f)
-        else -> LaserColors.Surface
-    }
-    Box(
-        modifier
-            .size(size)
-            .alpha(if (enabled) 1f else DISABLED_ALPHA)
-            .clip(CircleShape)
-            .background(background)
-            .border(1.dp,
-                    when {
-                        focused -> LaserColors.Text
-                        else -> LaserColors.Border
-                    }, CircleShape)
-            .clickable(interactionSource = interaction, indication = null, enabled = enabled,
-                       onClickLabel = description, onClick = onClick)
-            .semantics { contentDescription = description },
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(painterResource(icon), contentDescription = null,
-             tint = if (focused) LaserColors.Background else LaserColors.Text,
-             modifier = Modifier.size(size * 0.42f))
-    }
-}
-
-private const val DISABLED_ALPHA = 0.35f
-
 /** A labelled button: audio track, subtitles, disc menu, filling the screen. */
 @Composable
 fun PillButton(
@@ -245,26 +198,16 @@ fun PillButton(
      * plain button. */
     selected: Boolean? = null,
 ) {
-    val interaction = remember { MutableInteractionSource() }
-    val focused by interaction.collectIsFocusedAsState()
-    val shape = RoundedCornerShape(10.dp)
+    val (interaction, focused) = rememberFocus()
     val on = selected == true
     Row(
         modifier
             .height(height)
-            .clip(shape)
-            .background(when {
-                focused -> LaserColors.Text
-                translucent -> LaserColors.Surface.copy(alpha = 0.85f)
-                else -> Color.Transparent
-            })
-            .border(1.dp, when {
-                focused -> LaserColors.Text
-                on -> LaserColors.Accent
-                else -> LaserColors.Border
-            }, shape)
-            .clickable(interactionSource = interaction, indication = null,
-                       onClickLabel = description, onClick = onClick)
+            .focusFrame(focused, RoundedCornerShape(10.dp),
+                        fill = if (translucent) LaserColors.Surface.copy(alpha = 0.85f)
+                               else Color.Transparent,
+                        edge = if (on) LaserColors.Accent else LaserColors.Border)
+            .buttonClick(interaction, label = description, onClick = onClick)
             .semantics {
                 contentDescription = description
                 if (selected != null) this.selected = selected
@@ -311,8 +254,7 @@ fun SeekBar(
     stepMs: Long = 10_000L,
     trackColor: Color = LaserColors.Track,
 ) {
-    val interaction = remember { MutableInteractionSource() }
-    val focused by interaction.collectIsFocusedAsState()
+    val (interaction, focused) = rememberFocus()
     var width by remember { mutableIntStateOf(0) }
     /* Where a drag holds the bar, until it ends. */
     var dragFraction by remember { mutableStateOf<Float?>(null) }

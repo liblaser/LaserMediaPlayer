@@ -10,9 +10,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,13 +20,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,7 +37,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -51,6 +45,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.pierrebog.lasermediaplayer.R
 import io.github.pierrebog.lasermediaplayer.disc.DiscInfo
+import io.github.pierrebog.lasermediaplayer.ui.buttonClick
+import io.github.pierrebog.lasermediaplayer.ui.focusFrame
+import io.github.pierrebog.lasermediaplayer.ui.rememberFocus
 import io.github.pierrebog.lasermediaplayer.ui.rememberCover
 import io.github.pierrebog.lasermediaplayer.ui.player.animationsEnabled
 import io.github.pierrebog.lasermediaplayer.ui.theme.BodyFamily
@@ -59,12 +56,7 @@ import io.github.pierrebog.lasermediaplayer.ui.theme.FocusColors
 import io.github.pierrebog.lasermediaplayer.ui.theme.keyNavigation
 import io.github.pierrebog.lasermediaplayer.ui.theme.LaserColors
 
-/*
- * Building blocks of the mockups. Every clickable shows the remote's focus
- * by turning to the text's colour, its content to the background's (see
- * FocusColors), which is all the remote needs: D-pad focus moves between
- * clickables on its own.
- */
+/* Building blocks of the mockups: the disc screen's. */
 
 /** Sizes of one form factor, from the phone and TV mockups. */
 data class Metrics(
@@ -87,9 +79,7 @@ fun PlayButton(
     @DrawableRes icon: Int = R.drawable.ic_play,
     trailingChevron: Boolean = false,
 ) {
-    val interaction = remember { MutableInteractionSource() }
-    val focused by interaction.collectIsFocusedAsState()
-    val shape = RoundedCornerShape(10.dp)
+    val (interaction, focused) = rememberFocus()
     /* With the remote, only the focus fills a button: it starts on the
      * primary one. */
     val filled = focused || (primary && !keyNavigation())
@@ -98,11 +88,9 @@ fun PlayButton(
         modifier = modifier
             .fillMaxWidth()
             .height(metrics.buttonHeight)
-            .clip(shape)
-            .background(if (filled) LaserColors.Text else LaserColors.Surface)
-            .border(1.dp, if (filled) Color.Transparent else LaserColors.Border, shape)
-            .clickable(interactionSource = interaction, indication = null,
-                       role = Role.Button, onClick = onClick)
+            .focusFrame(filled, RoundedCornerShape(10.dp), fill = LaserColors.Surface,
+                        edge = LaserColors.Border)
+            .buttonClick(interaction, onClick = onClick)
             .padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -128,17 +116,12 @@ fun TrackButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val interaction = remember { MutableInteractionSource() }
-    val focused by interaction.collectIsFocusedAsState()
-    val shape = RoundedCornerShape(10.dp)
+    val (interaction, focused) = rememberFocus()
     Row(
         modifier = modifier
             .height(metrics.trackButtonHeight)
-            .clip(shape)
-            .background(if (focused) LaserColors.Text else Color.Transparent)
-            .border(1.dp, if (focused) Color.Transparent else LaserColors.Border, shape)
-            .clickable(interactionSource = interaction, indication = null,
-                       role = Role.Button, onClickLabel = contentDescription, onClick = onClick)
+            .focusFrame(focused, RoundedCornerShape(10.dp), edge = LaserColors.Border)
+            .buttonClick(interaction, label = contentDescription, onClick = onClick)
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -152,32 +135,6 @@ fun TrackButton(
             Icon(painterResource(R.drawable.ic_chevron_down), contentDescription = null,
                  tint = LaserColors.Muted, modifier = Modifier.size(16.dp))
         }
-    }
-}
-
-/** Round outlined icon button of the header. */
-@Composable
-fun CircleIconButton(
-    @DrawableRes icon: Int,
-    contentDescription: String,
-    size: Dp,
-    onClick: () -> Unit,
-) {
-    val interaction = remember { MutableInteractionSource() }
-    val focused by interaction.collectIsFocusedAsState()
-    Box(
-        modifier = Modifier
-            .size(size)
-            .clip(CircleShape)
-            .background(if (focused) LaserColors.Text else Color.Transparent)
-            .border(1.dp, if (focused) Color.Transparent else LaserColors.CaseFrame, CircleShape)
-            .clickable(interactionSource = interaction, indication = null,
-                       role = Role.Button, onClickLabel = contentDescription, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(painterResource(icon), contentDescription = contentDescription,
-             tint = if (focused) LaserColors.Background else LaserColors.Text,
-             modifier = Modifier.size(size * 0.5f))
     }
 }
 
