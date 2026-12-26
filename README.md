@@ -1,6 +1,6 @@
 [![Release](https://img.shields.io/github/v/release/liblaser/LaserMediaPlayer)](https://github.com/liblaser/LaserMediaPlayer/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/liblaser/LaserMediaPlayer/total)](https://github.com/liblaser/LaserMediaPlayer/releases)
-<img src="https://img.shields.io/badge/Android-6.0%2B-3DDC84?logo=android&logoColor=white" />
+<img src="https://img.shields.io/badge/Android-6.0%2B-3DDC84?logo=android&logoColor=white" alt="Android 6.0 or later" />
 
 # Laser Media Player
 
@@ -8,11 +8,11 @@ Plays audio CDs, Video CDs, DVD-Video, DVD-Audio and Blu-ray discs, and the
 files of burned data discs, from a USB optical drive, on unrooted Android (6.0
 or later) phones, boxes and Android TV, through libVLC 4 and liblaser.
 
-> **Legal notice:** Laser Media Player is meant to play physical discs **you own**. 
-> Handling copy-protected discs (CSS / AACS) may be restricted by law where you live, 
-> please check them before using this application.
-> If you want to watch commercial Blu-ray discs, you must provide your own decryption
-> keys files since they are not provided by this project.
+> **Legal notice:** Laser Media Player is meant to play physical discs **you own**.
+> Handling copy-protected discs (CSS / AACS) may be restricted by law where you live:
+> please check before using this application.
+> To watch commercial Blu-ray discs, you must provide your own decryption key file:
+> none is provided by this project.
 
 ## Screenshots
 <table>
@@ -35,15 +35,28 @@ through an OTG adapter - and grant the USB permission Android asks for. The
 disc in it is identified, which takes a few seconds, more for a Blu-ray, then
 the disc screen shows its title and controls to play it.
 
+**Play it.** A DVD or a Blu-ray can be played with its menus, or without them
+with the audio track and subtitles chosen on the disc screen. A video disc
+stopped before its end offers to resume. The default track languages are in
+*Options › Playback*.
+
+**Covers and posters.** Albums are looked up on MusicBrainz and the Cover Art
+Archive, films on TMDB. Films need a free TMDB API key, to enter in *Options ›
+Covers and posters*, where each search can also be turned off.
+
+**Data discs.** The disc screen lists the folders and files of a burned disc,
+and plays its audio files, videos and disc images (`.iso`).
+
 **Blu-rays.** A commercial Blu-ray is protected by AACS and needs:
 
-- the libaacs provider app (`org.libaacs.provider`), installed separately
-  (see *Building*) but also included in the "libaacs" release flavor;
+- libaacs: either the "libaacs" build of the app, which includes it, or the
+  libaacs provider app (`org.libaacs.provider`), installed separately (see
+  *Building*);
 - libaacs's key file, `KEYDB.cfg`, which the app asks for the first time a
   protected disc plays: choose the file, or a zip archive holding it. A newer
   one is loaded from *Options › Playback*.
 
-Neither is provided by this project. Please check your local laws before
+No key file is provided by this project. Please check your local laws before
 installing libaacs.
 
 ### Troubleshooting
@@ -54,16 +67,14 @@ and TV boxes supply over USB: use a powered USB hub, a Y-cable with its own
 supply, or the drive's own power input if it has one.
 
 **If a disc stutters,** suspect the power again first: an underpowered drive
-silently retries its reads.
+silently retries its reads. *Limit the drive's speed*, in *Options ›
+Playback*, can reduce the power it needs.
 
 **If a disc does not play properly** - no picture, a frozen, garbled or
 stuttering picture, playback stopping with an error - try turning off
 hardware decoding for that kind of disc, in *Options › Playback*. Some
 devices' decoders handle the video of a Video CD, a DVD or a Blu-ray badly;
 the app then decodes it itself, at the cost of more battery and CPU.
-
-**"Disc not identified"** means the drive did not answer in time. Retry, take
-the disc out and put it back, or unplug the drive and plug it in again.
 
 **"This Blu-ray could not be decrypted"** means the key file has no key for
 that disc: load a newer `KEYDB.cfg` in *Options › Playback*.
@@ -76,7 +87,8 @@ https://play.google.com/store/apps/details?id=scd.lcex
 
 libVLC comes from two submodules, on their `laser-media-player` branches:
 `external/libvlcjni` and `external/vlc` (VLC 4 with the laser module,
-liblaser and the disc libraries). Clone with them:
+liblaser and the disc libraries). A third, `external/libaacs`, is only used to
+include libaacs in the APK. Clone with them:
 
 ```
 git clone --recurse-submodules https://github.com/liblaser/LaserMediaPlayer.git
@@ -87,7 +99,7 @@ or, in a clone made without them, `git submodule update --init`.
 **Requirements:** Linux, the Android SDK and NDK r28 or r29, a JDK, and the
 tools VLC's contribs build with - among them autoconf, automake, autopoint,
 libtool, gettext, pkg-config, cmake, meson, ninja, nasm, ant, bison, flex,
-gperf, ragel and python3.
+gperf, ragel, unzip and python3.
 
 1. Build libVLC for the three ABIs the app ships (arm64-v8a, armeabi-v7a,
    x86_64):
@@ -97,23 +109,35 @@ gperf, ragel and python3.
    external/build-libvlc.sh
    ```
 
-   It puts the libVLC AAR in `app/libs/libvlc-release.aar` and libbluray's
-   BD-J jars, for the Blu-ray menus, in `app/src/main/assets/bdj/`. The
-   Android SDK is taken from `ANDROID_HOME`, else from `local.properties`.
-   The first build downloads the contribs' sources and takes a long while;
-   the next ones only build what changed. `-a arm64` builds one ABI, for
-   testing; `--rebuild laser` builds a contrib again from its sources after
-   changing it. `external/build-libvlc.sh --help` lists the options.
+   It puts the libVLC AAR in `app/libs/libvlc-release.aar`, its Java classes
+   in `app/libs/libvlc-classes.jar` - kept in git, for the tests: commit it
+   when it changes - and libbluray's BD-J jars, for the Blu-ray menus, in
+   `app/src/main/assets/bdj/`. The Android SDK is taken from `ANDROID_HOME`,
+   else from `local.properties`. The first build downloads the contribs'
+   sources and takes a long while; the next ones only build what changed. `-a
+   arm64` builds one ABI, for testing; `--rebuild laser` builds a contrib
+   again from its sources after changing it. `external/build-libvlc.sh --help`
+   lists the options.
 2. Open the project in Android Studio, or run `./gradlew assembleDebug`.
 
 A release build, `./gradlew assembleRelease`, is signed with the key that
 `keystore.properties`, at the project's root and not in git, names
 (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`); without it, the APK
-comes out unsigned. `-Pfdroid` makes F-Droid's build: the same app, without
-its own check for new releases.
+comes out unsigned.
 
-The libaacs provider APK (`org.libaacs.provider`) can be built from this
-branch: https://code.videolan.org/Pierrebog/libaacs/-/tree/org-libaacs-provider
+Build options:
+- `-Pfdroid` makes F-Droid's build: the same app, without its own check for
+  new releases.
+- `-Plibaacs` includes libaacs, which decrypts commercial Blu-ray discs. Run
+  `external/build-libaacs.sh` first, after `build-libvlc.sh`.
+- `-PtestsOnly` compiles the app without the libVLC AAR, for the tests alone:
+  the APK plays nothing.
+
+The libaacs provider APK (`org.libaacs.provider`) can be built with this script:
+https://code.videolan.org/videolan/libaacs/-/blob/master/package/android/build-apk-android.sh
+
+**Tests:** `./gradlew testDebugUnitTest` runs the unit tests on the PC, with no
+device or drive. GitHub runs them at each push, with Android's lint.
 
 ## Layout
 
@@ -128,6 +152,7 @@ app/src/main/java/io/github/pierrebog/lasermediaplayer/
   disc/Album.kt            an album's names, from CD-Text or MusicBrainz
   disc/MusicBrainz.kt      MusicBrainz and Cover Art Archive lookups
   disc/Film.kt             the film on a video disc, from TMDB
+  disc/LookupIo.kt         the lookups' HTTP requests and JSON
   disc/ExtraRoots.kt       Let's Encrypt roots for Android before 7.1.1
   drive/UsbDrives.kt       candidate drives (sysfs), USB permission
   drive/DriveRepository.kt drives and their discs, classification passes,
@@ -141,10 +166,13 @@ app/src/main/java/io/github/pierrebog/lasermediaplayer/
   vlc/NativeEnvironment.kt libdvdcss, libdvdread, libaacs and BD-J
                            environment
   vlc/BdjRuntime.kt        libbluray's BD-J jars, copied from the assets
+  vlc/PlaybackCaches.kt    whether a disc's first playback has caches to fill
   settings/                the options and the default track languages
   storage/AacsKeys.kt      libaacs's key file, copied from the user's choice
   resume/ResumeStore.kt    resume points and track choices, per disc - none
                            for a data disc
+  update/UpdateCheck.kt    the check for a new release, on GitHub
+  ui/Controls.kt           what every screen's controls share: focus, buttons
   ui/home/                 disc screen, data disc screen, states, track
                            sheets
   ui/player/               audio and video players, their libVLC calls
@@ -152,6 +180,7 @@ app/src/main/java/io/github/pierrebog/lasermediaplayer/
   ui/player/PlaybackSession.kt  the Media3 session: media keys, Bluetooth
   ui/player/DisplayRate.kt the display's refresh rate during a video
   ui/options/              options, about and credits screens
+app/src/test/              the unit tests
 ```
 
 ## Flow
@@ -181,3 +210,6 @@ libraries linked into it, and AndroidX (Media3 included), Guava and Kotlin's
 
 For the Blu-ray menus, the APK carries a dexer, AOSP's dx 1.16 (Apache 2.0),
 as kept for libbluray at https://github.com/liblaser/bdj-dx.
+
+This app uses the TMDB and MusicBrainz APIs but is not endorsed or certified
+by TMDB or MusicBrainz.
