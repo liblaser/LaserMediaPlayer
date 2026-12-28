@@ -421,7 +421,7 @@ object LaserMrl {
         val (kind, mode) = when {
             mrl.startsWith("cdda://$ACCESS/") -> DiscKind.CD_AUDIO to PlayMode.DIRECT
             mrl.startsWith("$ACCESS/dvd://") -> DiscKind.DVD_VIDEO to PlayMode.MENUS
-            mrl.startsWith("$ACCESS/dvdsimple://") -> DiscKind.DVD_VIDEO to PlayMode.NO_MENUS
+            mrl.startsWith("$ACCESS/dvdread://") -> DiscKind.DVD_VIDEO to PlayMode.NO_MENUS
             mrl.startsWith("$ACCESS/dvda://") -> DiscKind.DVD_AUDIO to PlayMode.DIRECT
             mrl.startsWith("$ACCESS/bluray://") -> DiscKind.BLURAY to PlayMode.MENUS
             mrl.startsWith("vcd://$ACCESS/") -> DiscKind.VIDEO_CD to PlayMode.DIRECT

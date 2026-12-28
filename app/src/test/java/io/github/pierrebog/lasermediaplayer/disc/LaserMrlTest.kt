@@ -13,7 +13,7 @@ class LaserMrlTest {
 
         assertEquals(DiscKind.CD_AUDIO to PlayMode.DIRECT, kindAndMode("cdda://laser/12"))
         assertEquals(DiscKind.DVD_VIDEO to PlayMode.MENUS, kindAndMode("laser/dvd://12"))
-        assertEquals(DiscKind.DVD_VIDEO to PlayMode.NO_MENUS, kindAndMode("laser/dvdsimple://12#3"))
+        assertEquals(DiscKind.DVD_VIDEO to PlayMode.NO_MENUS, kindAndMode("laser/dvdread://12#3"))
         assertEquals(DiscKind.DVD_AUDIO to PlayMode.DIRECT, kindAndMode("laser/dvda://12"))
         assertEquals(DiscKind.BLURAY to PlayMode.MENUS, kindAndMode("laser/bluray://12"))
         assertEquals(DiscKind.VIDEO_CD to PlayMode.DIRECT, kindAndMode("vcd://laser/12"))
@@ -32,7 +32,7 @@ class LaserMrlTest {
     @Test
     fun playbackPutsItsOwnDescriptor() {
         assertEquals("laser/dvd://57", LaserMrl.withFd("laser/dvd://12", 57))
-        assertEquals("laser/dvdsimple://57#3", LaserMrl.withFd("laser/dvdsimple://12#3", 57))
+        assertEquals("laser/dvdread://57#3", LaserMrl.withFd("laser/dvdread://12#3", 57))
         assertEquals("cdda://laser/57", LaserMrl.withFd("cdda://laser/12", 57))
         assertNull(LaserMrl.withFd("laser/dvd://", 57))
     }
@@ -47,11 +47,11 @@ class LaserMrlTest {
 
     @Test
     fun startingTitleIsReplaced() {
-        assertEquals("laser/dvdsimple://12#5", LaserMrl.withTitle("laser/dvdsimple://12#3", 5))
-        assertEquals("laser/dvdsimple://12#5", LaserMrl.withTitle("laser/dvdsimple://12", 5))
-        assertEquals("laser/dvdsimple://12", LaserMrl.withTitle("laser/dvdsimple://12#3", null))
-        assertEquals(3, LaserMrl.titleOf("laser/dvdsimple://12#3"))
-        assertNull(LaserMrl.titleOf("laser/dvdsimple://12"))
+        assertEquals("laser/dvdread://12#5", LaserMrl.withTitle("laser/dvdread://12#3", 5))
+        assertEquals("laser/dvdread://12#5", LaserMrl.withTitle("laser/dvdread://12", 5))
+        assertEquals("laser/dvdread://12", LaserMrl.withTitle("laser/dvdread://12#3", null))
+        assertEquals(3, LaserMrl.titleOf("laser/dvdread://12#3"))
+        assertNull(LaserMrl.titleOf("laser/dvdread://12"))
     }
 
     @Test
