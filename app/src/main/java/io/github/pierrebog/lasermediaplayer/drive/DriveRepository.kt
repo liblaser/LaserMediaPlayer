@@ -18,11 +18,13 @@ import io.github.pierrebog.lasermediaplayer.settings.AppSettings
 import io.github.pierrebog.lasermediaplayer.vlc.AlbumLookup
 import io.github.pierrebog.lasermediaplayer.vlc.Classification
 import io.github.pierrebog.lasermediaplayer.vlc.DiscClassifier
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -149,6 +151,9 @@ class DriveRepository(
         /** The poll after a classification with nothing to play reported a
          * new disc ([whyNoDisc]): classified again. */
         var arrived = false
+        /** The CD in it is still to have its CD-Text read, the drive having
+         * been taken: read once playback ends ([endPlayback]). */
+        var cdTextDue = false
     }
 
     private val known = HashMap<String, Known>()
@@ -445,6 +450,7 @@ class DriveRepository(
             if (eject) setStatus(deviceName, DriveStatus.NoDisc)
             /* Unplugged while it played. */
             if (deviceName in toClose) closeWhenFree(deviceName)
+            else if (!eject) readDueCdText(deviceName)
         }
     }
 
@@ -492,6 +498,7 @@ class DriveRepository(
         val name = device.deviceName
         if (DriveConnections.isPlaying(name)) return
         setStatus(name, DriveStatus.Identifying)
+        knownOf(name).cdTextDue = false
         val mediumBefore = knownOf(name).medium
         if (mediumBefore == LaserDrive.Medium.PRESENT) quiet += name
         classifying = name
@@ -648,13 +655,37 @@ class DriveRepository(
      * needed, its tracks' lengths are enough - else by its CD-Text, read from
      * the drive ([readCdText]). The disc is updated if it is still in the
      * drive.
+     *
+     * MusicBrainz too busy to answer is asked again for up to ten seconds or
+     * more. The CD-Text is read meanwhile, rather than once the disc may be
+     * playing; MusicBrainz's answer then takes its place, if there is one.
      */
     private fun nameCd(disc: DiscInfo) {
         scope.launch {
-            val album = albums.online(disc)?.album ?: readCdText(disc)
+            val answeredOrBusy = CompletableDeferred<Unit>()
+            val online = async {
+                albums.online(disc, onBusy = { answeredOrBusy.complete(Unit) })?.album
+            }
+            online.invokeOnCompletion { answeredOrBusy.complete(Unit) }
+            answeredOrBusy.await()
+            if (!online.isCompleted || online.await() == null) {
+                val text = readCdText(disc)
+                if (text != null) updateDisc(disc) { it.copy(album = text) }
+            }
+            val album = online.await()
             /* The lookup is over, whatever it found. */
             updateDisc(disc) { it.copy(album = album ?: it.album, lookupDone = true) }
         }
+    }
+
+    /** Reads the CD-Text that [deviceName]'s CD could not have read while it
+     * played, if it has no name yet. */
+    private suspend fun readDueCdText(deviceName: String) {
+        if (!knownOf(deviceName).cdTextDue) return
+        val disc = _drives.value.firstOrNull { it.deviceName == deviceName }?.disc
+            ?.takeIf { it.kind == DiscKind.CD_AUDIO && it.album == null } ?: return
+        val text = readCdText(disc) ?: return
+        updateDisc(disc) { it.copy(album = it.album ?: text) }
     }
 
     /**
@@ -688,11 +719,16 @@ class DriveRepository(
     /**
      * [disc]'s CD-Text, read from its drive ([readDisc]); null if it has
      * none. Some drives take seconds to say a disc has none, and answer
-     * nothing else meanwhile. Never while it plays: playback is not delayed
-     * for it, and the disc goes without.
+     * nothing else meanwhile. Never while it plays, which it would hold up:
+     * read once playback ends ([readDueCdText]).
      */
-    private suspend fun readCdText(disc: DiscInfo): AlbumInfo? =
-        readDisc(disc, "CD-Text") { fd -> albums.cdText(disc, fd) }
+    private suspend fun readCdText(disc: DiscInfo): AlbumInfo? {
+        knownOf(disc.deviceName).cdTextDue = true
+        return readDisc(disc, "CD-Text") { fd ->
+            knownOf(disc.deviceName).cdTextDue = false
+            albums.cdText(disc, fd)
+        }
+    }
 
     /**
      * The entries of the data disc [disc]'s folder [path] (see

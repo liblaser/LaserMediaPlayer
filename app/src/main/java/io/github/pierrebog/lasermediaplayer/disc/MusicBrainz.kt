@@ -77,9 +77,12 @@ object MusicBrainz {
      * gives it ([TOC_META]), if it does: used when it agrees with the
      * lengths, else rebuilt from them.
      *
+     * @param onBusy called, on any thread, each time MusicBrainz turns the
+     *               request down for now, before the wait to ask again
      * @throws Exception if MusicBrainz cannot be reached
      */
-    suspend fun lookUp(lengthsMs: List<Long>, toc: String?): MusicBrainzMatch? = withContext(Dispatchers.IO) {
+    suspend fun lookUp(lengthsMs: List<Long>, toc: String?,
+                       onBusy: () -> Unit = {}): MusicBrainzMatch? = withContext(Dispatchers.IO) {
         if (lengthsMs.isEmpty()) return@withContext null
         val given = toc?.let { Toc.parse(it, lengthsMs.size) }
         if (toc != null && given == null)
@@ -88,7 +91,7 @@ object MusicBrainz {
         val discId = discId(contents)
         val url = "$SERVER/discid/$discId?toc=$contents&fmt=json&cdstubs=no" +
                   "&inc=artist-credits+recordings+release-groups"
-        val json = get(url) ?: return@withContext null
+        val json = get(url, onBusy) ?: return@withContext null
         matchOf(JSONObject(json), discId, lengthsMs).also {
             Log.d(LASER_TAG, "MusicBrainz $discId: ${it?.album?.title ?: "no match"}")
         }
@@ -312,9 +315,9 @@ object MusicBrainz {
      * MusicBrainz turning a request down for coming too soon: asked again
      * after the wait it gives, or after a wait doubling from two seconds -
      * its limit is sometimes well below a request a second - up to
-     * [RETRIES] times.
+     * [RETRIES] times, [onBusy] called each time.
      */
-    private suspend fun get(url: String): String? = gate.withLock {
+    private suspend fun get(url: String, onBusy: () -> Unit = {}): String? = gate.withLock {
         repeat(RETRIES + 1) { attempt ->
             delay(REQUEST_GAP - (SystemClock.elapsedRealtime() - lastRequest).milliseconds)
             val retryAfter: Duration = Http.get(url, USER_AGENT, json = true) { connection ->
@@ -326,6 +329,7 @@ object MusicBrainz {
                     HttpURLConnection.HTTP_NOT_FOUND -> return@withLock null
                     HttpURLConnection.HTTP_UNAVAILABLE -> {
                         Log.w(LASER_TAG, "MusicBrainz: HTTP 503, attempt ${attempt + 1}: $url")
+                        onBusy()
                         (connection.getHeaderField("Retry-After")?.trim()?.toLongOrNull()
                             ?.seconds ?: (RETRY_WAIT * (1 shl attempt))).coerceIn(RETRY_WAIT, MAX_RETRY_WAIT)
                     }

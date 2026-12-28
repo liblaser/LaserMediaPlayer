@@ -95,8 +95,10 @@ class MusicBrainzTest {
     fun aRequestTurnedDownIsMadeAgain() = runBlocking {
         FakeWeb.answer("/discid/", "", code = 503, times = 1)
         FakeWeb.answer("/discid/", """{"releases":[${release("r1", "Found", medium(6, 200_000))}]}""")
-        assertEquals("Found", MusicBrainz.lookUp(lengths, toc)?.album?.title)
+        var busy = 0
+        assertEquals("Found", MusicBrainz.lookUp(lengths, toc) { busy++ }?.album?.title)
         assertEquals(2, FakeWeb.asked.size)
+        assertEquals(1, busy)
     }
 
     @Test

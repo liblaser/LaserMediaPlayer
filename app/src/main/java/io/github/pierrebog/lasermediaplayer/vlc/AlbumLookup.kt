@@ -30,8 +30,8 @@ import org.videolan.libvlc.interfaces.IMedia
  * drives take seconds to say a disc has none. MusicBrainz is asked after the
  * disc is shown ([online]), as TMDB is for a film: no drive needed, the
  * table of contents kept is enough. The CD-Text is read only when MusicBrainz
- * names nothing - the lookup off, or no match - by listing the tracks again,
- * from the drive ([cdText]).
+ * names nothing - the lookup off, or no match - or is too busy to say yet, by
+ * listing the tracks again, from the drive ([cdText]).
  *
  * MusicBrainz is asked only when the lookup is on; what is kept is used
  * either way. The cdda module never goes on the network itself.
@@ -115,8 +115,10 @@ class AlbumLookup(
      * if the lookup is off or found nothing. No drive needed: the lookup
      * turned on later names a CD already classified. A DVD-Audio is looked
      * up by its label and its tracks' lengths. Never throws.
+     *
+     * @param onBusy for a CD: see [MusicBrainz.lookUp]
      */
-    suspend fun online(disc: DiscInfo): DiscInfo? {
+    suspend fun online(disc: DiscInfo, onBusy: () -> Unit = {}): DiscInfo? {
         if (!settings.lookups.value.albums) return null
         /* A CD by its table of contents, a DVD-Audio by its label. */
         val query: String?
@@ -134,7 +136,7 @@ class AlbumLookup(
         /* Not kept when nothing is found: asked again next time, the network
          * may be back, or the disc submitted. */
         val match = try {
-            if (query == null) MusicBrainz.lookUp(disc.cdTracks, disc.cdToc)
+            if (query == null) MusicBrainz.lookUp(disc.cdTracks, disc.cdToc, onBusy)
             else MusicBrainz.searchDvdAudio(query, disc.dvdaTracks)
         } catch (e: CancellationException) {
             throw e
