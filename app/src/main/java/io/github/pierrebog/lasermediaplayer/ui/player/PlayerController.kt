@@ -5,7 +5,6 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
-import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.SurfaceView
 import android.view.TextureView
@@ -21,17 +20,12 @@ import io.github.pierrebog.lasermediaplayer.disc.LaserMrl
 import io.github.pierrebog.lasermediaplayer.disc.NO_BLURAY_MENU
 import io.github.pierrebog.lasermediaplayer.disc.PlayMode
 import io.github.pierrebog.lasermediaplayer.drive.DriveConnections
-import io.github.pierrebog.lasermediaplayer.drive.LaserDrive
 import io.github.pierrebog.lasermediaplayer.drive.UsbDrives
 import io.github.pierrebog.lasermediaplayer.resume.AudioChannel
-import io.github.pierrebog.lasermediaplayer.resume.ResumePoint
 import io.github.pierrebog.lasermediaplayer.resume.TrackChoice
-import io.github.pierrebog.lasermediaplayer.settings.TrackPref
 import io.github.pierrebog.lasermediaplayer.settings.interfaceLocale
-import io.github.pierrebog.lasermediaplayer.settings.languageCode
 import io.github.pierrebog.lasermediaplayer.settings.sameLanguage
 import io.github.pierrebog.lasermediaplayer.ui.home.PlaybackRequest
-import io.github.pierrebog.lasermediaplayer.vlc.PlaybackCaches
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -40,7 +34,6 @@ import org.videolan.libvlc.Media
 import org.videolan.libvlc.MediaPlayer
 import org.videolan.libvlc.interfaces.IMedia
 import org.videolan.libvlc.util.VLCVideoLayout
-import kotlin.concurrent.thread
 import kotlin.math.roundToInt
 
 /** A chapter of the title playing. [name] is null on a DVD, which has none. */
@@ -252,17 +245,14 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
     private var driveTaken = false
     /* The drive's descriptor, -1 until it is open. */
     private var driveFd = -1
-    /* When playback was last paused, on elapsedRealtime(); -1 while it
-     * plays. */
-    private var pausedSince = -1L
-    /* The drive is being woken before a resume (togglePause()), and whether
-     * to play once it is: a second press meanwhile stays paused. */
-    private var waking = false
-    private var playAfterWake = false
-    private var resumeApplied = false
-    /* A DVD's resume time, waiting for its title to play - see applyResume(). */
-    private var pendingResumeMs: Long? = null
-    private var pendingResumeTitle = -1
+    /* Where playback resumes, and what is saved of it. */
+    private val resumer = PlaybackResume(app, request, player, _state, _time, hasDiscMenu)
+    /* Plays on after a pause, the drive awake. */
+    private val waker = DriveWaker(player, main, _state, driveFd = { driveFd },
+                                   stopping = { closing || finished })
+    /* Until the first picture. */
+    private val wait = FirstPictureWait(app, request, main, _state, hasDiscMenu,
+                                        waking = { waker.waking })
     private var layout: VLCVideoLayout? = null
     /* The picture is cropped to the layout: the choice, where it applies. */
     private var cropped = false
@@ -287,31 +277,11 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
     private var playedOnce = false
 
     /* A data disc's video file, or disc image: its tracks are libVLC's, and
-     * the files accompanying it are added to them (see addNextSlave()). */
-    private val fileMode = _state.value.fileTracks != null
-    /* The accompanying files still to add, one at a time: the tracks a
-     * slave brings are told from the file's by appearing after it is added. */
-    private val slavesToAdd = ArrayDeque(request.companions)
-    private var slaveAwaited: CompanionFile? = null
-    private var slavesStarted = false
-    /* The tracks of the slave's type listed before it was added. */
-    private var slaveKnown: Set<String> = emptySet()
-    /* The slaves' tracks, by libVLC id. */
-    private val slaveTracks = HashMap<String, CompanionFile>()
-    /* The default tracks are chosen once, every slave added. */
-    private var fileDefaultsApplied = false
-    /* The slave awaited brought tracks, and may bring more: settled after a
-     * moment without any. */
-    private val slaveSettled = Runnable {
-        slaveAwaited = null
-        addNextSlave()
-    }
-    /* Or brought none - a file libVLC cannot read. */
-    private val slaveTimeout = Runnable {
-        slaveAwaited?.let { Log.w(LASER_TAG, "${it.entry.name}: no track from it") }
-        slaveAwaited = null
-        addNextSlave()
-    }
+     * the files accompanying it are added to them (CompanionTracks). Null
+     * for anything else. */
+    private val companions = if (_state.value.fileTracks == null) null
+        else CompanionTracks(app, request, player, main, _state, driveFd = { driveFd },
+                             stopping = { closing || finished })
 
     /* A DVD without its menus: dvdread plays the title asked for - the
      * version chosen, an episode, the main title, the title resumed - then
@@ -320,7 +290,7 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
      * episode or version, without the menus: see selectEpisode(); with
      * neither chosen, the main playlist the key database names, when
      * libbluray's main title is another (DiscInfo.blurayMainTitle) - not
-     * for a resume point found by its length, which applyResume() finds.
+     * for a resume point found by its length, which PlaybackResume finds.
      * Numbered as libVLC numbers them, from 0; -1 when unknown, and dvdread
      * goes on. */
     private val titleToPlay = when (kind) {
@@ -329,7 +299,7 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
             else request.resume?.title?.takeIf { it >= 0 } ?: request.startTitle?.let { it - 1 } ?: -1
         DiscKind.BLURAY -> {
             val chosen = request.startTitle?.takeIf { start ->
-                request.disc.seriesEpisodes.any { it.title == start } || versionOf(start) != null
+                request.disc.seriesEpisodes.any { it.title == start } || resumer.versionOf(start) != null
             }
             val start = chosen ?: request.disc.blurayMainTitle
                 ?.takeIf { request.resume?.let { it.title >= 0 } != false }
@@ -370,7 +340,7 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
         driveTaken = true
         driveFd = connection?.fileDescriptor ?: -1
         if (hasDiscMenu && kind == DiscKind.BLURAY) main.postDelayed(menuWatch, MENU_WATCH_MS)
-        prepareWait()
+        wait.start()
 
         if (kind == DiscKind.DATA) {
             /* A data disc's files: one media each, played one after the
@@ -438,7 +408,7 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
                 hasDiscMenu && kind == DiscKind.BLURAY -> ":audio-language=any"
                 /* A data disc's file: the language the options want, else
                  * the track the file marks as its default ("any"). */
-                kind == DiscKind.DATA -> ":audio-language=${fileAudioLanguage() ?: "any"}"
+                kind == DiscKind.DATA -> ":audio-language=${fileAudioLanguage(app) ?: "any"}"
                 else -> ":audio-language=${chosenAudioLanguage() ?: lang}"
             })
         }
@@ -522,7 +492,7 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
     private fun goingToPlay(): Boolean {
         val ui = _state.value
         return !ui.ended && !ui.error &&
-            (ui.playing || ui.starting || switching || waking && playAfterWake)
+            (ui.playing || ui.starting || switching || waker.willPlay)
     }
 
     /* Not playing yet, it is paused as soon as it does - see Event.Playing. */
@@ -539,7 +509,7 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
         if (!playAfterHold || finished || closing) return
         playAfterHold = false
         /* Still starting: it plays by itself. */
-        if (!_state.value.starting) resume()
+        if (!_state.value.starting) waker.resume()
     }
 
     /* Pauses, for the user to play on: another app plays, the headphones
@@ -551,10 +521,7 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
     }
 
     private fun pauseNow() {
-        if (waking) {
-            playAfterWake = false
-            _state.update { it.copy(waiting = null) }
-        }
+        waker.stayPaused()
         if (!finished && !closing && player.isPlaying) player.pause()
     }
 
@@ -663,7 +630,7 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
         if (menuLeft) {
             menuLeft = false
             held = false
-            if (!_state.value.starting) resume()
+            if (!_state.value.starting) waker.resume()
         }
     }
 
@@ -711,7 +678,7 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
         if (held) {
             held = false
             playAfterHold = false
-            resume()
+            waker.resume()
             return
         }
         /* Played before the film left as it started has paused. */
@@ -719,47 +686,11 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
             pauseOnceStarted = false
             return
         }
-        if (waking) {
-            playAfterWake = !playAfterWake
-            _state.update { it.copy(waiting = Wait.WAKING.takeIf { playAfterWake }) }
+        if (waker.waking) {
+            waker.toggle()
             return
         }
-        if (player.isPlaying) player.pause() else resume()
-    }
-
-    /*
-     * Plays on - after a pause of WAKE_AFTER_PAUSE_MS or more, once the drive
-     * has started its disc again (LaserDrive.wake()): one that went to sleep
-     * takes seconds to. Played at once, libVLC's clock ran meanwhile, while
-     * its first read waited for the disc: its timestamps came seconds late,
-     * and it buffered again, with a longer delay for the rest of the
-     * playback.
-     */
-    private fun resume() {
-        if (waking) {
-            playAfterWake = true
-            _state.update { it.copy(waiting = Wait.WAKING) }
-            return
-        }
-        val since = pausedSince
-        val fd = driveFd
-        if (fd < 0 || since < 0 || SystemClock.elapsedRealtime() - since < WAKE_AFTER_PAUSE_MS) {
-            player.play()
-            return
-        }
-        waking = true
-        playAfterWake = true
-        _state.update { it.copy(waiting = Wait.WAKING) }
-        thread(name = "laser-wake") {
-            val woken = LaserDrive.wake(fd)
-            main.post {
-                waking = false
-                if (_state.value.waiting == Wait.WAKING) _state.update { it.copy(waiting = null) }
-                if (woken) Log.d(LASER_TAG, "drive woken before resuming")
-                if (closing || finished) return@post
-                if (playAfterWake) player.play()
-            }
-        }
+        if (player.isPlaying) player.pause() else waker.resume()
     }
 
     /**
@@ -1148,145 +1079,12 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
     /** Plays the file's audio track [id], or its accompanying file's. Not
      * remembered. */
     fun chooseFileAudio(id: String) {
-        if (finished || !fileMode) return
-        player.selectTrack(id)
-        _state.update { it.copy(fileTracks = it.fileTracks?.copy(audioSelected = id)) }
+        if (!finished) companions?.chooseAudio(id)
     }
 
     /** Shows the subtitle track [id], or none if null. Not remembered. */
     fun chooseFileSubtitles(id: String?) {
-        if (finished || !fileMode) return
-        if (id == null) player.unselectTrackType(IMedia.Track.Type.Text) else player.selectTrack(id)
-        _state.update { it.copy(fileTracks = it.fileTracks?.copy(subtitleSelected = id)) }
-    }
-
-    /*
-     * Adds the next accompanying file as a slave, once the file plays: the
-     * tracks appearing then are that slave's. libVLC says of a track neither
-     * which file it comes from nor its file's name; its language, an
-     * accompanying file's name gives. With none left, the default tracks.
-     */
-    private fun addNextSlave() {
-        if (finished || closing || slaveAwaited != null) return
-        val next = slavesToAdd.removeFirstOrNull()
-        if (next == null) {
-            applyFileDefaults()
-            return
-        }
-        val type = if (next.audio) IMedia.Track.Type.Audio else IMedia.Track.Type.Text
-        slaveAwaited = next
-        slaveKnown = player.getTracks(type)?.map { it.id }?.toSet().orEmpty()
-        val added = player.addSlave(if (next.audio) IMedia.Slave.Type.Audio else IMedia.Slave.Type.Subtitle,
-                                    LaserMrl.dataFile(driveFd, next.entry.path).toUri(), false)
-        Log.d(LASER_TAG, "${next.entry.name}: added as a slave ($added), language ${next.language}")
-        if (!added) {
-            slaveAwaited = null
-            addNextSlave()
-            return
-        }
-        main.postDelayed(slaveTimeout, SLAVE_TIMEOUT_MS)
-    }
-
-    /* A track appeared: the slave awaited's, if of its type and new. A
-     * VobSub's .idx brings one per language, an .mka several: they are taken
-     * until none comes for a moment. */
-    private fun noteSlaveTracks() {
-        val slave = slaveAwaited ?: return
-        val type = if (slave.audio) IMedia.Track.Type.Audio else IMedia.Track.Type.Text
-        val new = player.getTracks(type)?.map { it.id }?.filter { it !in slaveKnown && it !in slaveTracks }
-            .orEmpty()
-        if (new.isEmpty()) return
-        new.forEach { slaveTracks[it] = slave }
-        main.removeCallbacks(slaveTimeout)
-        main.removeCallbacks(slaveSettled)
-        main.postDelayed(slaveSettled, SLAVE_SETTLE_MS)
-    }
-
-    /* The file's tracks, then its slaves', and those playing. */
-    private fun refreshFileTracks() {
-        if (finished) return
-        fun tracksOf(type: Int): List<FileTrack> {
-            val tracks = player.getTracks(type).orEmpty()
-            val own = tracks.filter { it.id !in slaveTracks }.map { track ->
-                FileTrack(track.id, track.language?.takeIf { it.isNotBlank() && it != "und" },
-                          track.description?.takeIf { it.isNotBlank() })
-            }
-            /* A slave's tracks with its file's language, as LMP read it in
-             * its name: libVLC's subtitle demuxer takes for a language
-             * whatever the name ends with - "XviD-RiVER". A VobSub's and an
-             * audio file's tracks keep theirs when it is one. */
-            val slaves = tracks.filter { it.id in slaveTracks }.map { track ->
-                val slave = slaveTracks.getValue(track.id)
-                val own = track.language?.takeIf { it.isNotBlank() && it != "und" }
-                    ?.takeIf { !slave.textSubtitles && languageCode(it) != null }
-                FileTrack(track.id, own ?: slave.language,
-                          track.description?.takeIf { it.isNotBlank() })
-            }
-            return own + slaves
-        }
-        val audio = tracksOf(IMedia.Track.Type.Audio)
-        val subtitles = tracksOf(IMedia.Track.Type.Text)
-        _state.update {
-            it.copy(fileTracks = FileTracks(audio, subtitles,
-                player.getSelectedTrack(IMedia.Track.Type.Audio)?.id,
-                player.getSelectedTrack(IMedia.Track.Type.Text)?.id))
-        }
-    }
-
-    /* The audio language the options want for a data disc's file: the
-     * interface's, or one chosen; null for the file's own default, which
-     * "original" is - a file has no film to tell its original language. */
-    private fun fileAudioLanguage(): String? = when (val audio = app.settings.playback.value.audio) {
-        TrackPref.ORIGINAL -> null
-        TrackPref.INTERFACE -> interfaceLocale().language.takeIf { it.isNotEmpty() }
-        else -> audio
-    }
-
-    /*
-     * A data disc's file's tracks at start, every slave added, once: the
-     * options' languages, as for a disc (defaultTracks()), else the file's
-     * own defaults, which libVLC took. An accompanying file before the
-     * file's own track of a language. Subtitles: an accompanying file is
-     * shown at start in the language wanted, or, subtitles being wanted,
-     * when it is the only one and names no language - it is there to be
-     * shown. None when the options want none.
-     */
-    private fun applyFileDefaults() {
-        if (fileDefaultsApplied || finished) return
-        fileDefaultsApplied = true
-        refreshFileTracks()
-        val tracks = _state.value.fileTracks ?: return
-        val defaults = app.settings.playback.value
-        val ui = interfaceLocale().language
-
-        fileAudioLanguage()?.let { lang ->
-            val wanted = tracks.audio.filter { it.language?.let { l -> sameLanguage(l, lang) } == true }
-                .minByOrNull { if (it.id in slaveTracks) 0 else 1 }
-            if (wanted != null && wanted.id != tracks.audioSelected) chooseFileAudio(wanted.id)
-        }
-        val audio = _state.value.fileTracks?.let { t -> t.audio.firstOrNull { it.id == t.audioSelected } }
-
-        val language = when (defaults.subtitles) {
-            TrackPref.NONE -> null
-            TrackPref.INTERFACE -> ui
-            else -> defaults.subtitles
-        }?.takeUnless {
-            defaults.noSubtitlesInInterfaceLanguage &&
-                audio?.language?.let { l -> sameLanguage(l, ui) } == true
-        }
-        val external = tracks.subtitles.filter { it.id in slaveTracks }
-        val subtitle = language?.let { lang ->
-            tracks.subtitles.filter { it.language?.let { l -> sameLanguage(l, lang) } == true }
-                .minByOrNull { if (it.id in slaveTracks) 0 else 1 }
-                ?: external.singleOrNull()?.takeIf { it.language == null }
-        }
-        when {
-            subtitle != null -> if (subtitle.id != tracks.subtitleSelected) chooseFileSubtitles(subtitle.id)
-            /* No subtitles wanted: none, whatever the file marks. */
-            language == null && tracks.subtitleSelected != null -> chooseFileSubtitles(null)
-        }
-        Log.d(LASER_TAG, "file tracks: audio ${_state.value.fileTracks?.audioSelected}, " +
-              "subtitles ${_state.value.fileTracks?.subtitleSelected}")
+        if (!finished) companions?.chooseSubtitles(id)
     }
 
     /* ---- lifetime ---------------------------------------------------------- */
@@ -1309,14 +1107,14 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
     fun close(onStopped: () -> Unit = {}) {
         if (closing) return
         closing = true
-        endWait()
+        wait.end()
         stoppedCallback = onStopped
         if (!mediaSet) {
             finish()
             notifyStopped()
             return
         }
-        saveResumePoint()
+        resumer.save()
         /* The tracks that played are the disc's tracks next time, and what
          * the disc screen shows. */
         if (started && !_state.value.inMenu && kind.isFilm) {
@@ -1352,7 +1150,7 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
     private fun onEvent(event: MediaPlayer.Event) {
         when (event.type) {
             MediaPlayer.Event.Playing -> {
-                pausedSince = -1L
+                waker.onPlaying()
                 switching = false
                 playedOnce = true
                 if (pendingChapter >= 0) {
@@ -1363,16 +1161,18 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
                 _state.update { it.copy(playing = true, starting = false) }
                 keepAwake(true)
                 selectEpisode()
-                applyResume()
-                noteVersion()
+                /* A DVD resumed with its menus: the menus are skipped, and the
+                 * choice applies to that title. */
+                resumer.apply()?.let { title ->
+                    choiceTitle = title
+                    choiceReached = false
+                }
+                resumer.noteVersion()
                 refreshMenuState()
                 refreshChapters()
                 applyChannel()
                 refreshSelected()
-                if (fileMode && !slavesStarted) {
-                    slavesStarted = true
-                    addNextSlave()
-                }
+                companions?.start()
                 /* Held, or left, before it played. */
                 if (held || pauseOnceStarted || inBackground && !audio) player.pause()
                 else {
@@ -1382,18 +1182,18 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
                 pauseOnceStarted = false
             }
             MediaPlayer.Event.Paused -> {
-                pausedSince = SystemClock.elapsedRealtime()
+                waker.onPaused()
                 _state.update { it.copy(playing = false) }
                 keepAwake(false)
                 /* Left as it started: no picture comes until it plays. */
-                endWait()
+                wait.end()
             }
             MediaPlayer.Event.TimeChanged -> {
                 if (leftTitle()) return
                 refreshChaptersOfTitle()
                 /* A seek is to come: its time is shown already. */
                 if (seekOnceBack == null) onTime(event.timeChanged)
-                applyPendingResume()
+                resumer.applyPending()
                 /* The video track's size may be known only once its first
                  * pictures are decoded - after the events above. */
                 if (_state.value.videoAspect == 0f) refreshAspect()
@@ -1403,13 +1203,13 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
                 _state.update { it.copy(lengthMs = event.lengthChanged) }
                 /* A new title (DVD) has new chapters. */
                 refreshChapters()
-                noteVersion()
+                resumer.noteVersion()
             }
             MediaPlayer.Event.ESAdded, MediaPlayer.Event.ESSelected -> {
                 /* A data disc's file: its tracks, and its slaves'. */
-                if (fileMode) {
-                    if (event.type == MediaPlayer.Event.ESAdded) noteSlaveTracks()
-                    refreshFileTracks()
+                if (companions != null) {
+                    if (event.type == MediaPlayer.Event.ESAdded) companions.noteAdded()
+                    companions.refresh()
                     refreshAspect()
                     return
                 }
@@ -1418,13 +1218,13 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
                     main.post(::onTracksChanged)
                 }
             }
-            MediaPlayer.Event.ESDeleted -> if (fileMode) refreshFileTracks()
+            MediaPlayer.Event.ESDeleted -> companions?.refresh()
             /* The video output is up: the picture's size is known, and the
              * wait is over. */
             MediaPlayer.Event.Vout -> {
                 refreshAspect()
                 if (event.voutCount > 0) {
-                    endWait(firstPicture = true)
+                    wait.end(firstPicture = true)
                     pictureBack()
                 }
             }
@@ -1438,7 +1238,7 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
                 markEnded()
             }
             MediaPlayer.Event.EncounteredError -> {
-                endWait()
+                wait.end()
                 /* A protected Blu-ray failing before it plays: libaacs
                  * found no keys for it - libaacs itself was checked before
                  * the playback, the key file too. */
@@ -1471,14 +1271,10 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
         refreshAspect()
     }
 
-    /* Played to the end: nothing to resume - in the version played either.
-     * A data disc is never resumed. */
+    /* Played to the end. */
     private fun markEnded() {
-        if (kind != DiscKind.DATA) {
-            app.resume.savePoint(request.disc, ResumePoint(-1, 0, 0))
-            playedVersion?.let { app.resume.savePoint(request.disc, ResumePoint(-1, 0, 0), it) }
-        }
-        endWait()
+        resumer.saveEnded()
+        wait.end()
         _state.update { it.copy(playing = false, starting = false, ended = true) }
     }
 
@@ -1510,7 +1306,7 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
      * started. The MRL's "#title" cannot - VLC applies one from title 1 on,
      * and the first episode may be title 0 - and the bluray demuxer starts
      * with the disc's main title. A resumed episode is selected by
-     * applyResume().
+     * PlaybackResume.
      */
     private fun selectEpisode() {
         if (episodeSelected || kind != DiscKind.BLURAY || titleToPlay < 0) return
@@ -1536,11 +1332,7 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
             if (audio) app.drives.setAudioPlaying(false)
         }
         /* libVLC has stopped: all it wrote is there. */
-        val before = cacheBefore
-        if (before != null && pictured) {
-            val disc = request.disc
-            Thread({ caches.record(disc, before) }, "PlaybackCaches").start()
-        }
+        wait.recordCache()
         if (driveTaken) app.drives.endPlayback(deviceName, eject = ejectWhenStopped)
     }
 
@@ -1562,72 +1354,6 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
              * CD's 4x short of many a video. */
             DiscKind.DATA -> null
         }
-
-    /* ---- the wait for the first picture ---------------------------------- */
-
-    /*
-     * Once playback has gone [WAIT_DELAY_MS] without a picture, the screen
-     * says what it waits for (PlayerUi.waiting), until the first picture.
-     * What is slow after it - a DVD's keys cracked as its menu leads into the
-     * film - is not said.
-     *
-     * Whether the drive is finding sectors it cannot read, the count of such
-     * blocks the drive's polls take says (DriveRepository.unreadable): rising,
-     * it is. The caches this playback may fill (PlaybackCaches) are noted
-     * too, for the disc screen's warnings: recorded once it has played.
-     */
-    private val caches = PlaybackCaches(app, app.resume)
-    /* The cache this playback may fill, as it was before; null if none. */
-    private var cacheBefore: PlaybackCaches.Snapshot? = null
-    /* The disc's blocks found not to read when playback started - by its
-     * classification, or an earlier playback; null until a poll says. */
-    private var unreadableAtStart: Int? = null
-    private var unreadableSeen = false
-    private var waitOver = false
-    /* The first picture came: what this playback added to the cache is
-     * then what the disc needs, not what was begun and given up. */
-    private var pictured = false
-
-    /** Before libVLC starts: the cache as it is. */
-    private fun prepareWait() {
-        if (kind.isAudio) return
-        /* Every DVD's keys are recorded, for a drive whose region forbids
-         * it later. */
-        val cache = when (kind) {
-            DiscKind.BLURAY -> PlaybackCaches.Cache.DEX.takeIf { hasDiscMenu }
-            DiscKind.DVD_VIDEO -> PlaybackCaches.Cache.DVDCSS
-            else -> null
-        }
-        if (cache != null) cacheBefore = caches.snapshot(cache)
-        unreadableAtStart = app.drives.unreadable.value[deviceName]
-        main.postDelayed(waitWatch, WAIT_DELAY_MS)
-    }
-
-    /* Shows the wait, then looks again every WAIT_WATCH_MS whether the drive
-     * has found more blocks it cannot read: from then on, that is the
-     * wait. */
-    private val waitWatch = object : Runnable {
-        override fun run() {
-            if (waitOver) return
-            val count = app.drives.unreadable.value[deviceName]
-            val start = unreadableAtStart
-            if (start == null) unreadableAtStart = count
-            else if (count != null && count > start) unreadableSeen = true
-            val wait = if (unreadableSeen) Wait.UNREADABLE else Wait.LOADING
-            /* The drive waking before a resume says so first. */
-            if (!waking && _state.value.waiting != wait) _state.update { it.copy(waiting = wait) }
-            main.postDelayed(this, WAIT_WATCH_MS)
-        }
-    }
-
-    /** The first picture came, or playback ended without one. */
-    private fun endWait(firstPicture: Boolean = false) {
-        if (waitOver) return
-        waitOver = true
-        pictured = firstPicture
-        main.removeCallbacks(waitWatch)
-        if (_state.value.waiting != null) _state.update { it.copy(waiting = null) }
-    }
 
     /* ---- chapters ---------------------------------------------------------- */
 
@@ -1745,151 +1471,6 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
             player.media = media
             player.play()
         }
-    }
-
-    /* ---- resume ---------------------------------------------------------- */
-
-    private fun applyResume() {
-        if (resumeApplied) return
-        val point = request.resume
-        if (point == null) {
-            /* The version chosen started from the MRL: see start(). */
-            resumeApplied = true
-            return
-        }
-        resumeApplied = true
-        if (point.title >= 0) {
-            player.title = point.title
-        } else if (kind == DiscKind.BLURAY && point.lengthMs > 0) {
-            /* A point saved during a Blu-ray's menus: the film's playlist,
-             * found by its length - see saveResumePoint(). */
-            titleOfLength(point.lengthMs)?.takeIf { it != player.title }?.let { player.title = it }
-        }
-        /* A DVD resumed with its menus: the menus are skipped, and the
-         * choice applies to that title. */
-        if (hasDiscMenu && point.title >= 0) {
-            choiceTitle = point.title
-            choiceReached = false
-        }
-        Log.d(LASER_TAG, "resume: title ${point.title} at ${point.timeMs} ms")
-        /* With the menus, a DVD plays through libdvdnav, where a title change
-         * only moves its virtual machine: a time seek before the title's
-         * first block is read fails, and playback with it. The time is set
-         * once the title plays. */
-        if (hasDiscMenu && kind == DiscKind.DVD_VIDEO && point.title >= 0 &&
-            point.title != player.title) {
-            pendingResumeMs = point.timeMs
-            pendingResumeTitle = point.title
-        } else {
-            player.time = point.timeMs
-        }
-    }
-
-    private fun applyPendingResume() {
-        val timeMs = pendingResumeMs ?: return
-        if (player.title != pendingResumeTitle) return
-        pendingResumeMs = null
-        player.time = timeMs
-    }
-
-    private fun saveResumePoint() {
-        /* Audio - a CD, a DVD's audio part - is not resumed; nor does the
-         * audio part replace the point of the DVD's video part. Nor is a
-         * data disc. */
-        if (kind.isAudio || kind == DiscKind.DATA) return
-        if (_state.value.ended || _state.value.inMenu) {
-            Log.d(LASER_TAG, "no resume point: " + if (_state.value.ended) "ended" else "in a menu")
-            return
-        }
-        /* The time last shown, which libVLC's TimeChanged gives from what has
-         * been played. getTime() is the demuxer's position instead, ahead of
-         * it by all that is buffered: on a Blu-ray, some ten seconds. */
-        val time = _time.value.takeIf { it > 0 } ?: player.time
-        if (time <= 0) {
-            Log.d(LASER_TAG, "no resume point: no time")
-            return
-        }
-        /* A Blu-ray's menus number the disc's titles, and a BD-J disc plays
-         * its film inside its menu's title: going back to that title shows
-         * the menu again, which then decides what plays. So the point is the
-         * playlist playing, resumed without the menus, where each playlist is
-         * a title of its own: found again by its length, as no number is
-         * shared between the two ways of playing. */
-        val bdMenus = hasDiscMenu && kind == DiscKind.BLURAY
-        val title = when (kind) {
-            DiscKind.BLURAY -> if (bdMenus) -1 else player.title
-            DiscKind.DVD_VIDEO -> player.title
-            else -> -1
-        }
-        val options = if (bdMenus) request.options + NO_BLURAY_MENU else request.options
-        /* A version's point is its own, and the version the one shown next:
-         * the disc screen shows the point of the version chosen. */
-        val length = player.length
-        val version = if (bdMenus) versionOfLength(length) else versionOf(title)
-        app.resume.savePoint(request.disc, ResumePoint(title, time, length,
-                                                       request.row.mode, options),
-                             version)
-        if (version != null) app.resume.saveVersion(request.disc, version)
-        Log.d(LASER_TAG, "resume point: title $title at $time of $length ms, version $version")
-    }
-
-    /**
-     * The version of the film lasting [lengthMs], give or take a second, as
-     * laser.c numbers it; null if none does. A Blu-ray played with its menus
-     * shares no title number with the one without them, where the versions
-     * were found: its length tells the version instead.
-     */
-    private fun versionOfLength(lengthMs: Long): Int? {
-        if (lengthMs <= 0) return null
-        /* A localised title is its version's */
-        return request.disc.versions.firstOrNull { v ->
-            (listOf(v) + v.variants).any { kotlin.math.abs(it.lengthMs - lengthMs) <= LENGTH_TOLERANCE_MS }
-        }?.title
-    }
-
-    /**
-     * The libVLC title lasting [lengthMs], give or take a second; null if
-     * none. Several may: a disc may reach the same film through two titles,
-     * one of them without its chapters. Then the one playing - the disc's
-     * main title - else the one with the most chapters, else the closest.
-     */
-    private fun titleOfLength(lengthMs: Long): Int? {
-        val playing = player.title
-        return player.titles.orEmpty().withIndex()
-            .map { (i, t) -> i to kotlin.math.abs(t.duration - lengthMs) }
-            .filter { it.second <= LENGTH_TOLERANCE_MS }
-            .minWithOrNull(compareBy<Pair<Int, Long>>(
-                { if (it.first == playing) 0 else 1 },
-                { -(player.getChapters(it.first)?.size ?: 0) },
-                { it.second }))?.first
-    }
-
-    /**
-     * The version of the film a libVLC [title] plays, as laser.c numbers it;
-     * null if it plays none. On a DVD, by its number in the disc's title
-     * table: dvdnav puts its menu first and numbers the titles from 1,
-     * dvdread from 0. On a Blu-ray without its menus, libVLC's title itself;
-     * with them, the menus number the titles otherwise.
-     */
-    private fun versionOf(title: Int): Int? {
-        if (title < 0 || request.disc.versions.isEmpty()) return null
-        val number = when (kind) {
-            DiscKind.DVD_VIDEO -> if (request.row.mode == PlayMode.MENUS) title else title + 1
-            DiscKind.BLURAY -> if (NO_BLURAY_MENU in request.options) title else return null
-            else -> return null
-        }
-        /* A localised title is its version's */
-        return request.disc.versions.firstOrNull { v ->
-            v.title == number || v.variants.any { it.title == number }
-        }?.title
-    }
-
-    /* The last version played: dvdread goes on to the next titles after it,
-     * and the end it reaches is that version's end too. */
-    private var playedVersion: Int? = null
-
-    private fun noteVersion() {
-        versionOf(player.title)?.let { playedVersion = it }
     }
 
     /* ---- menus ----------------------------------------------------------- */
@@ -2075,16 +1656,6 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
          * this soon after its start. */
         const val NATURAL_STEP_MS = 1_500L
         const val STOP_WAIT_MS = 3_000L
-        /* An accompanying file's tracks: the first within this, the others
-         * this soon after each other. */
-        const val SLAVE_TIMEOUT_MS = 5_000L
-        const val SLAVE_SETTLE_MS = 300L
-        const val LENGTH_TOLERANCE_MS = 1_000L
-        const val WAIT_DELAY_MS = 1_000L
-        const val WAIT_WATCH_MS = 500L
-        /* A pause after which the drive is woken before playing on: liblaser
-         * starts the disc after as long without a read. */
-        const val WAKE_AFTER_PAUSE_MS = 20_000L
         /* Times the medium's nominal speed - see speedOption. */
         const val CD_SPEED = 4
         const val FILM_SPEED = 2
