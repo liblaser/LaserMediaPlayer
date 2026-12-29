@@ -178,6 +178,9 @@ app/src/main/java/io/github/pierrebog/lasermediaplayer/
   ui/player/               audio and video players, their libVLC calls
   ui/player/PlayOrder.kt   shuffle and repeat on the audio screen
   ui/player/PlaybackSession.kt  the Media3 session: media keys, Bluetooth
+  ui/player/PlaybackService.kt  keeps audio playing out of sight, with a
+                           notification
+  ui/player/AudioFocus.kt  the audio focus, and headphones unplugged
   ui/player/DisplayRate.kt the display's refresh rate during a video
   ui/options/              options, about and credits screens
 app/src/test/              the unit tests
@@ -201,6 +204,9 @@ app/src/test/              the unit tests
    video as slaves - and plays it, the tray locked, a media session open. The
    eject button stops playback and opens the tray. On exit, it saves the resume
    point, stops libVLC, and unlocks the tray once libVLC has stopped.
+5. Home, or the screen off: a film pauses, until the user plays it on. Audio
+   plays on, `PlaybackService` in the foreground, and the drive is still
+   polled, for the eject button.
 
 ## License
 

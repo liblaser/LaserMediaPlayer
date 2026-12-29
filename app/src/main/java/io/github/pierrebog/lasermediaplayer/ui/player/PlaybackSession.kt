@@ -1,6 +1,8 @@
 package io.github.pierrebog.lasermediaplayer.ui.player
 
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.os.Looper
 import androidx.annotation.OptIn
@@ -13,6 +15,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaSession
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import io.github.pierrebog.lasermediaplayer.MainActivity
 import io.github.pierrebog.lasermediaplayer.R
 import io.github.pierrebog.lasermediaplayer.disc.DiscKind
 import io.github.pierrebog.lasermediaplayer.ui.home.PlaybackRequest
@@ -21,24 +24,41 @@ import io.github.pierrebog.lasermediaplayer.ui.home.PlaybackRequest
  * The player screen's media session: what plays, shown by the system - its
  * media controls, Android TV, a watch - and the commands it sends - media
  * keys, a Bluetooth headset, the Assistant - passed to [controller]. It lives
- * as long as the player screen: no service, no notification, no playback in
- * the background.
+ * as long as the playback. The audio screen's is lent to [PlaybackService],
+ * which keeps playback going out of sight, with a notification; a film
+ * pauses there, and has none.
  */
 @OptIn(markerClass = [UnstableApi::class])
-class PlaybackSession(context: Context, controller: PlayerController, request: PlaybackRequest,
-                      audio: Boolean) {
+class PlaybackSession(private val context: Context, controller: PlayerController, request: PlaybackRequest,
+                      private val audio: Boolean) {
 
     private val player = SessionPlayer(context, controller, request, audio)
     /* An id of its own: the next player screen's session may be made
      * before this one is released. */
     private val session = MediaSession.Builder(context, player)
         .setId("laser-player-${++sessions}")
+        /* Tapped, the notification brings LMP back as its icon does. */
+        .setSessionActivity(PendingIntent.getActivity(context, 0,
+            Intent(context, MainActivity::class.java).setAction(Intent.ACTION_MAIN)
+                .addCategory(Intent.CATEGORY_LAUNCHER).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_IMMUTABLE))
         .build()
+    private var released = false
+
+    init {
+        if (audio) PlaybackService.lend(context, session)
+    }
 
     /** The player screen's state, for the system to show. */
-    fun update(ui: PlayerUi) = player.update(ui)
+    fun update(ui: PlayerUi) {
+        if (!released) player.update(ui)
+    }
 
+    /** Once playback is over, the screen shown or not. Idempotent. */
     fun release() {
+        if (released) return
+        released = true
+        if (audio) PlaybackService.takeBack(context, session)
         session.release()
         player.release()
     }
@@ -70,6 +90,10 @@ private class SessionPlayer(
         this.ui = ui
         invalidateState()
     }
+
+    /* Playing, or about to: starting, or waking the drive to play on. */
+    private fun playing(ui: PlayerUi): Boolean =
+        ui.playing || ui.starting || ui.waiting == Wait.WAKING
 
     /* What "previous" and "next" have to go to. Previous at a track's or a
      * chapter's very start only: further in, Media3 itself goes back to the
@@ -115,11 +139,14 @@ private class SessionPlayer(
             .build()
         return State.Builder()
             .setAvailableCommands(commands)
-            .setPlayWhenReady(ui.playing, PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
+            /* Before the first sound too, the disc starting: Media3 only
+             * makes the service a foreground one for a session that plays,
+             * which must be done while LMP is still shown. */
+            .setPlayWhenReady(playing(ui), PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
             .setPlaybackState(when {
                 ui.ended -> STATE_ENDED
                 ui.error -> STATE_IDLE
-                ui.waiting != null -> STATE_BUFFERING
+                ui.starting || ui.waiting != null -> STATE_BUFFERING
                 else -> STATE_READY
             })
             .setPlaylist(items)
@@ -196,9 +223,8 @@ private class SessionPlayer(
             ?.let(Uri::fromFile)
 
     override fun handleSetPlayWhenReady(playWhenReady: Boolean): ListenableFuture<*> {
-        /* Waking the drive to play on counts as playing. */
-        val playing = ui.playing || ui.waiting == Wait.WAKING
-        if (playWhenReady != playing) controller.togglePause()
+        /* Nothing to pause yet. */
+        if (!ui.starting && playWhenReady != playing(ui)) controller.togglePause()
         return Futures.immediateVoidFuture()
     }
 

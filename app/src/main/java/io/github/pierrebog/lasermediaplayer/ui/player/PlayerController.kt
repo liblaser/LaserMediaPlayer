@@ -1,7 +1,10 @@
 package io.github.pierrebog.lasermediaplayer.ui.player
 
+import android.annotation.SuppressLint
+import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.SurfaceView
@@ -66,6 +69,8 @@ enum class Wait {
  * times a second: see [PlayerController.time]. */
 data class PlayerUi(
     val playing: Boolean = false,
+    /** Playback was asked for and has not begun yet: the disc is starting. */
+    val starting: Boolean = true,
     val lengthMs: Long = 0,
     /** A DVD or Blu-ray menu is showing: the arrows go to the disc, and
      * there is no time to show nor seek in. */
@@ -169,6 +174,9 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
     private val deviceName = request.disc.deviceName
     /* What is being played: a universal disc's video part is a DVD-Video. */
     private val kind = request.row.kind
+
+    /** The audio screen's: it plays on out of sight, where a film pauses. */
+    val audio = kind.isAudio || request.audioFiles
 
     /** DVD-Audio played through its audio zone: one track per chapter. */
     private val playlistByChapter = kind == DiscKind.DVD_AUDIO
@@ -353,10 +361,12 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
             ?.let { LaserMrl.withTitle(it, request.startTitle) }
         if (mrl == null) {
             Log.w(LASER_TAG, "cannot open $deviceName for playback")
-            _state.update { it.copy(error = true) }
+            _state.update { it.copy(starting = false, error = true) }
             return
         }
         app.drives.startPlayback(deviceName)
+        if (audio) app.drives.setAudioPlaying(true)
+        headphones.start()
         driveTaken = true
         driveFd = connection?.fileDescriptor ?: -1
         if (hasDiscMenu && kind == DiscKind.BLURAY) main.postDelayed(menuWatch, MENU_WATCH_MS)
@@ -500,51 +510,215 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
         this.layout = null
     }
 
+    /* ---- paused by LMP: a call, another app, out of sight -------------- */
+
+    /** Another app has the sound for a moment - a call: playback is held,
+     * and goes on by itself after it if it played. */
+    private var held = false
+    private var playAfterHold = false
+
+    /* Playing, or about to: the disc starting, a track changing, the drive
+     * waking before a resume. */
+    private fun goingToPlay(): Boolean {
+        val ui = _state.value
+        return !ui.ended && !ui.error &&
+            (ui.playing || ui.starting || switching || waking && playAfterWake)
+    }
+
+    /* Not playing yet, it is paused as soon as it does - see Event.Playing. */
+    private fun hold() {
+        if (finished || closing) return
+        if (!held) playAfterHold = goingToPlay()
+        held = true
+        pauseNow()
+    }
+
+    private fun unhold() {
+        if (!held) return
+        held = false
+        if (!playAfterHold || finished || closing) return
+        playAfterHold = false
+        /* Still starting: it plays by itself. */
+        if (!_state.value.starting) resume()
+    }
+
+    /* Pauses, for the user to play on: another app plays, the headphones
+     * are gone, the film is out of sight. */
+    private fun pauseForUser() {
+        held = false
+        playAfterHold = false
+        pauseNow()
+    }
+
+    private fun pauseNow() {
+        if (waking) {
+            playAfterWake = false
+            _state.update { it.copy(waiting = null) }
+        }
+        if (!finished && !closing && player.isPlaying) player.pause()
+    }
+
+    private val focus = AudioFocus(app, audio, object : AudioFocus.Listener {
+        override fun onFocusLost() = pauseForUser()
+        override fun onFocusPaused() = hold()
+        override fun onFocusBack() = unhold()
+        override fun onFocusDucked(on: Boolean) {
+            if (!finished) player.setVolume(if (on) DUCKED_VOLUME else FULL_VOLUME)
+        }
+    })
+    private val headphones = HeadphoneWatch(app) {
+        Log.d(LASER_TAG, "headphones gone: paused")
+        pauseForUser()
+    }
+
+    /*
+     * Playback began, or went on: the sound is taken from the other apps,
+     * else it pauses - during a call. Played on from the notification long
+     * after a pause, the service may not be back in the foreground yet, and
+     * Android 15 and later refuse the focus until it is: asked again.
+     */
+    private fun takeFocus(tries: Int = 0) {
+        if (finished || closing || held) return
+        if (focus.take()) return
+        if (audio && inBackground && tries < FOCUS_TRIES) {
+            main.postDelayed({ if (_state.value.playing) takeFocus(tries + 1) }, FOCUS_RETRY_MS)
+            return
+        }
+        Log.i(LASER_TAG, "audio focus refused: paused")
+        player.pause()
+    }
+
+    /* Audio, the screen off: the processor stays awake between two reads and
+     * two tracks too. Released in a pause. A film keeps the screen on. */
+    private val wakeLock = (app.getSystemService(Context.POWER_SERVICE) as PowerManager)
+        .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "LaserMediaPlayer:audio")
+        .apply { setReferenceCounted(false) }
+
+    /* No timeout: a disc's length, whatever it is - released with the
+     * playback at the latest. */
+    @SuppressLint("WakelockTimeout")
+    private fun keepAwake(on: Boolean) {
+        if (!audio) return
+        if (on) wakeLock.acquire() else if (wakeLock.isHeld) wakeLock.release()
+    }
+
     /** Out of sight, between toBackground() and toForeground(). */
     private var inBackground = false
 
     /** The video track playing when the app left the screen. */
     private var videoTrackBefore: String? = null
+    /** Left as the disc's menu played: it plays on once back. */
+    private var menuLeft = false
+    /** Left as the film started: paused as soon as it plays. */
+    private var pauseOnceStarted = false
+    /** Left: no picture until playback goes on - see showPicture(). */
+    private var pictureOff = false
+    /** The video track selected again, its video output not there yet. */
+    private var pictureAwaited = false
+    /** Asked for without a picture: done once it is back - pictureBack(). */
+    private var seekOnceBack: Long? = null
+    private var menuOnceBack = false
 
     /**
-     * The app left the screen - Home: its window's surface goes, and
+     * The app left the screen - Home, the screen off. Audio plays on
+     * (PlaybackService). A film pauses, until the user plays it on; a
+     * disc's menu, which shows no pause button, until LMP is back. Its
+     * window's surface goes, and
      * libVLC's video output would go on drawing on the dead one, the
-     * picture black on return while the sound plays on. So the picture
-     * stops - the video track unselected, the views detached - and the
-     * sound plays on.
+     * picture black on return: the picture stops too - the video track
+     * unselected, the views detached.
      */
     fun toBackground() {
         if (finished || inBackground) return
         inBackground = true
-        videoTrackBefore = player.getSelectedTrack(IMedia.Track.Type.Video)?.id
+        if (audio) return
+        val ui = _state.value
+        val menu = ui.inMenu || ui.starting && hasDiscMenu && request.resume == null
+        menuLeft = menu && goingToPlay()
+        pauseOnceStarted = ui.starting && !menuLeft
+        pauseForUser()
+        /* Left again before the film was played on: the one known already. */
+        videoTrackBefore = player.getSelectedTrack(IMedia.Track.Type.Video)?.id ?: videoTrackBefore
+        pictureOff = true
+        pictureAwaited = false
         player.unselectTrackType(IMedia.Track.Type.Video)
         if (layout != null) player.detachViews()
     }
 
     /**
-     * Back on the screen: the views attached again, and the video track
-     * selected again, which starts a video output on the new surface. Any
-     * track the disc selected meanwhile is unselected first, the video
-     * output it started having had no surface; the track playing then, if
-     * it still exists - a Blu-ray's change from one clip to the next makes
-     * new ones - else the first.
+     * Back on the screen: the views attached again. A menu plays on; the
+     * film stays paused, the screen black, and libVLC is asked nothing until
+     * it plays: with the video track selected again and a seek to draw its
+     * picture, both in the pause, VLC's input thread hung on a phone, and
+     * nothing played any more.
      */
     fun toForeground() {
         if (finished || !inBackground) return
         inBackground = false
+        if (audio) return
         layout?.let {
             player.attachViews(it, null, true, false)
             applyScale()
         }
+        if (menuLeft) {
+            menuLeft = false
+            held = false
+            if (!_state.value.starting) resume()
+        }
+    }
+
+    /*
+     * Playing on after toForeground(): the video track selected again, which
+     * starts a video output on the new surface. Any track the disc selected
+     * meanwhile is unselected first, the video output it started having had
+     * no surface; the track playing when the app left, if it still exists -
+     * a Blu-ray's change from one clip to the next makes new ones - else the
+     * first.
+     */
+    private fun showPicture() {
+        if (!pictureOff || inBackground) return
+        pictureOff = false
         val tracks = player.getTracks(IMedia.Track.Type.Video)
         val track = tracks?.firstOrNull { it.id == videoTrackBefore } ?: tracks?.firstOrNull()
-        player.unselectTrackType(IMedia.Track.Type.Video)
-        track?.let { player.selectTrack(it.id) }
         videoTrackBefore = null
+        player.unselectTrackType(IMedia.Track.Type.Video)
+        pictureAwaited = true
+        if (track == null) {
+            pictureBack()
+            return
+        }
+        player.selectTrack(track.id)
+    }
+
+    /* The video output is up again: what was asked for without a picture is
+     * done. */
+    private fun pictureBack() {
+        if (!pictureAwaited) return
+        pictureAwaited = false
+        val seek = seekOnceBack
+        seekOnceBack = null
+        if (menuOnceBack) {
+            menuOnceBack = false
+            openDiscMenu()
+        } else if (seek != null) seekTo(seek)
     }
 
     fun togglePause() {
         if (finished) return
+        /* A headset's key, a film out of sight: it waits there. */
+        if (inBackground && !audio) return
+        /* Played on during a call: the focus is asked for again. */
+        if (held) {
+            held = false
+            playAfterHold = false
+            resume()
+            return
+        }
+        /* Played before the film left as it started has paused. */
+        if (pauseOnceStarted) {
+            pauseOnceStarted = false
+            return
+        }
         if (waking) {
             playAfterWake = !playAfterWake
             _state.update { it.copy(waiting = Wait.WAKING.takeIf { playAfterWake }) }
@@ -562,6 +736,11 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
      * playback.
      */
     private fun resume() {
+        if (waking) {
+            playAfterWake = true
+            _state.update { it.copy(waiting = Wait.WAKING) }
+            return
+        }
         val since = pausedSince
         val fd = driveFd
         if (fd < 0 || since < 0 || SystemClock.elapsedRealtime() - since < WAKE_AFTER_PAUSE_MS) {
@@ -577,7 +756,8 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
                 waking = false
                 if (_state.value.waiting == Wait.WAKING) _state.update { it.copy(waiting = null) }
                 if (woken) Log.d(LASER_TAG, "drive woken before resuming")
-                if (playAfterWake && !closing && !finished) player.play()
+                if (closing || finished) return@post
+                if (playAfterWake) player.play()
             }
         }
     }
@@ -598,6 +778,12 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
         if (finished || _state.value.inMenu) return
         val length = player.length
         val target = if (length > 0) timeMs.coerceIn(0, length - 1) else timeMs.coerceAtLeast(0)
+        /* Back from Home, no picture yet: once there is one. */
+        if (pictureOff || pictureAwaited) {
+            seekOnceBack = target
+            onTime(target)
+            return
+        }
         player.time = target
         _time.value = target
     }
@@ -605,6 +791,7 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
     /** Sends a remote key to the disc's menu. */
     fun navigate(action: NavAction) {
         if (finished) return
+        playMenuOn()
         player.navigate(
             when (action) {
                 NavAction.UP -> MediaPlayer.Navigate.Up
@@ -625,6 +812,7 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
      */
     fun tapMenu(x: Float, y: Float) {
         if (finished || !_state.value.inMenu) return
+        playMenuOn()
         val view = videoView() ?: return
         val at = IntArray(2)
         view.getLocationInWindow(at)
@@ -634,6 +822,13 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
         val vout = player.vlcVout
         vout.sendMouseEvent(MotionEvent.ACTION_DOWN, 0, vx, vy)
         vout.sendMouseEvent(MotionEvent.ACTION_UP, 0, vx, vy)
+    }
+
+    /* A menu paused by LMP - a call, another app - has no button to play
+     * on: any key or tap for it does. */
+    private fun playMenuOn() {
+        val ui = _state.value
+        if (ui.inMenu && !ui.playing && !ui.starting && ui.waiting != Wait.WAKING) togglePause()
     }
 
     /** The view libVLC draws the video in, VLC's window: inside the layout,
@@ -659,6 +854,12 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
      */
     fun openDiscMenu() {
         if (finished || !hasDiscMenu) return
+        /* Back from Home, no picture yet: the film plays on first. */
+        if (pictureOff || pictureAwaited) {
+            menuOnceBack = true
+            if (!goingToPlay()) togglePause()
+            return
+        }
         if (!_state.value.inMenu) {
             menuAsked = true
             main.removeCallbacks(menuAskExpired)
@@ -740,14 +941,19 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
         val chapter = ui.chapters.getOrNull(ui.chapter) ?: return
         if (ui.chapter == 0 || _time.value - chapter.startMs > RESTART_THRESHOLD_MS)
             seekTo(chapter.startMs)
-        else
-            player.chapter = ui.chapter - 1
+        else goToChapter(ui.chapter - 1)
     }
 
     fun nextChapter() {
         if (finished) return
         val ui = _state.value
-        if (ui.chapter >= 0 && ui.chapter + 1 < ui.chapters.size) player.chapter = ui.chapter + 1
+        if (ui.chapter >= 0 && ui.chapter + 1 < ui.chapters.size) goToChapter(ui.chapter + 1)
+    }
+
+    /* By its time without a picture, for seekTo() to keep. */
+    private fun goToChapter(chapter: Int) {
+        if (pictureOff || pictureAwaited) seekTo(_state.value.chapters[chapter].startMs)
+        else player.chapter = chapter
     }
 
     /* ---- playlist (audio screen) ---------------------------------------- */
@@ -1154,7 +1360,8 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
                     player.chapter = pendingChapter
                     pendingChapter = -1
                 }
-                _state.update { it.copy(playing = true) }
+                _state.update { it.copy(playing = true, starting = false) }
+                keepAwake(true)
                 selectEpisode()
                 applyResume()
                 noteVersion()
@@ -1166,15 +1373,26 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
                     slavesStarted = true
                     addNextSlave()
                 }
+                /* Held, or left, before it played. */
+                if (held || pauseOnceStarted || inBackground && !audio) player.pause()
+                else {
+                    showPicture()
+                    takeFocus()
+                }
+                pauseOnceStarted = false
             }
             MediaPlayer.Event.Paused -> {
                 pausedSince = SystemClock.elapsedRealtime()
                 _state.update { it.copy(playing = false) }
+                keepAwake(false)
+                /* Left as it started: no picture comes until it plays. */
+                endWait()
             }
             MediaPlayer.Event.TimeChanged -> {
                 if (leftTitle()) return
                 refreshChaptersOfTitle()
-                onTime(event.timeChanged)
+                /* A seek is to come: its time is shown already. */
+                if (seekOnceBack == null) onTime(event.timeChanged)
                 applyPendingResume()
                 /* The video track's size may be known only once its first
                  * pictures are decoded - after the events above. */
@@ -1205,7 +1423,10 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
              * wait is over. */
             MediaPlayer.Event.Vout -> {
                 refreshAspect()
-                if (event.voutCount > 0) endWait(firstPicture = true)
+                if (event.voutCount > 0) {
+                    endWait(firstPicture = true)
+                    pictureBack()
+                }
             }
             MediaPlayer.Event.EndReached -> {
                 /* Changing tracks stops the previous one, and libvlcjni reports
@@ -1222,7 +1443,10 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
                  * found no keys for it - libaacs itself was checked before
                  * the playback, the key file too. */
                 val aacs = !playedOnce && kind == DiscKind.BLURAY && request.disc.aacs != false
-                _state.update { it.copy(playing = false, error = true, aacsError = aacs) }
+                _state.update {
+                    it.copy(playing = false, starting = false, error = true, aacsError = aacs)
+                }
+                keepAwake(false)
             }
             MediaPlayer.Event.Stopped -> _state.update { it.copy(playing = false) }
         }
@@ -1255,7 +1479,7 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
             playedVersion?.let { app.resume.savePoint(request.disc, ResumePoint(-1, 0, 0), it) }
         }
         endWait()
-        _state.update { it.copy(playing = false, ended = true) }
+        _state.update { it.copy(playing = false, starting = false, ended = true) }
     }
 
     /**
@@ -1305,6 +1529,12 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
         player.release()
         subItems?.forEach { it.release() }
         subItems = null
+        focus.abandon()
+        keepAwake(false)
+        if (driveTaken) {
+            headphones.stop()
+            if (audio) app.drives.setAudioPlaying(false)
+        }
         /* libVLC has stopped: all it wrote is there. */
         val before = cacheBefore
         if (before != null && pictured) {
@@ -1858,6 +2088,11 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
         /* Times the medium's nominal speed - see speedOption. */
         const val CD_SPEED = 4
         const val FILM_SPEED = 2
+        /* libVLC's volume, in percent, under a notification's sound. */
+        const val DUCKED_VOLUME = 30
+        const val FULL_VOLUME = 100
+        const val FOCUS_TRIES = 4
+        const val FOCUS_RETRY_MS = 500L
     }
 }
 

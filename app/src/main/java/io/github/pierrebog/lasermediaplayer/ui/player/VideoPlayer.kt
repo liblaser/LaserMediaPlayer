@@ -35,9 +35,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -146,20 +143,6 @@ fun VideoPlayer(
     val playFocus = remember { FocusRequester() }
 
     if (overlay) FullScreen()
-    /* Out of sight - Home - the picture stops and the sound plays on; back,
-     * the picture comes back. See PlayerController.toBackground(). */
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    DisposableEffect(lifecycle) {
-        val observer = LifecycleEventObserver { _, event ->
-            when (event) {
-                Lifecycle.Event.ON_STOP -> controller.toBackground()
-                Lifecycle.Event.ON_START -> controller.toForeground()
-                else -> {}
-            }
-        }
-        lifecycle.addObserver(observer)
-        onDispose { lifecycle.removeObserver(observer) }
-    }
     BackHandler {
         when {
             sheet != null -> sheet = null
@@ -176,6 +159,11 @@ fun VideoPlayer(
      * back with the film. */
     LaunchedEffect(ui.inMenu) {
         if (ui.inMenu) controls = false
+    }
+    /* Paused by no key nor tap - a call, the headphones gone, back from
+     * Home: the controls say so. */
+    LaunchedEffect(ui.playing) {
+        if (!ui.playing && !ui.starting && !ui.ended && !ui.inMenu) controls = true
     }
     /* Controls hide themselves while playing, in the overlay only. */
     LaunchedEffect(controls, ui.playing, activity, sheet, overlay) {

@@ -12,6 +12,12 @@
          for films. And the check for a new version, on GitHub. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- Audio playing on out of sight (PlaybackService), the processor
+         awake while it does. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
     <!-- The libaacs provider, whose APK carries libaacs for libbluray - see
          NativeEnvironment.kt. Without this, it is reported missing on
          API 30+. -->
@@ -54,6 +60,11 @@
                 android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED"
                 android:resource="@xml/usb_device_filter" />
         </activity>
+
+        <service
+            android:name=".ui.player.PlaybackService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
 
         <!-- AppCompat keeps the app's language itself below Android 13. -->
         <service

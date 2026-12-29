@@ -281,10 +281,30 @@ class DriveRepository(
 
     /**
      * The app is shown, or no longer: the drives are polled only while it
-     * is. Called by the activity's onStart() and onStop(). The claims stay:
+     * is - or plays audio ([setAudioPlaying]). Called by the activity's onStart() and onStop(). The claims stay:
      * back in the foreground, the first poll tells what happened meanwhile.
      */
     fun setForeground(on: Boolean) {
+        shown = on
+        follow()
+    }
+
+    /**
+     * An audio playback, which goes on out of sight, starts or is over: the
+     * drives are polled meanwhile even with the app no longer shown, for the
+     * eject button - the tray is locked, and only the poll hears it.
+     */
+    fun setAudioPlaying(on: Boolean) {
+        audioPlaybacks += if (on) 1 else -1
+        follow()
+    }
+
+    private var shown = false
+    /* A count: one may start while the previous one is still stopping. */
+    private var audioPlaybacks = 0
+
+    private fun follow() {
+        val on = shown || audioPlaybacks > 0
         if (foreground == on) return
         foreground = on
         if (on) {

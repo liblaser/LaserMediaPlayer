@@ -7,6 +7,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.pierrebog.lasermediaplayer.LaserApp
 import io.github.pierrebog.lasermediaplayer.disc.DiscKind
@@ -14,6 +17,7 @@ import io.github.pierrebog.lasermediaplayer.ui.home.PlaybackRequest
 import io.github.pierrebog.lasermediaplayer.ui.rememberFormFactor
 import io.github.pierrebog.lasermediaplayer.ui.theme.DarkPalette
 import io.github.pierrebog.lasermediaplayer.ui.theme.LaserTheme
+import kotlinx.coroutines.flow.first
 
 /**
  * Playback: the audio screen for a CD or a DVD-Audio played through its
@@ -21,7 +25,8 @@ import io.github.pierrebog.lasermediaplayer.ui.theme.LaserTheme
  * video part included. A data disc's audio files - one, or a folder's - on
  * the audio screen; its video file or disc image on the video screen. One
  * [PlayerController] for both: they differ only in what they show. A media
- * session for both, while the screen is there (PlaybackSession).
+ * session for both, as long as playback lasts (PlaybackSession). Out of
+ * sight, audio plays on, a film pauses.
  */
 @Composable
 fun PlayerScreen(request: PlaybackRequest, app: LaserApp, onExit: () -> Unit) {
@@ -31,29 +36,51 @@ fun PlayerScreen(request: PlaybackRequest, app: LaserApp, onExit: () -> Unit) {
     val drives by app.drives.drives.collectAsStateWithLifecycle()
     val driveLabel = drives.firstOrNull { it.deviceName == request.disc.deviceName }?.label
 
-    /* Saved (close) before the disc screen is told, which then reads the
-     * resume point; close() again on dispose does nothing. The screen is
-     * left once libVLC has stopped: its video output draws on this screen's
-     * surface until then. */
-    val exit: () -> Unit = { controller.close(onStopped = onExit) }
-    DisposableEffect(controller) { onDispose { controller.close() } }
-
-    val audio = request.row.kind.isAudio || request.audioFiles
+    val audio = controller.audio
     /* The system's view of playback - media controls, media keys, headsets,
-     * the Assistant - as long as the screen is there. */
+     * the Assistant - as long as it lasts. */
     val context = LocalContext.current
     val session = remember(controller) {
         PlaybackSession(context.applicationContext, controller, request, audio)
     }
     DisposableEffect(session) { onDispose { session.release() } }
     LaunchedEffect(session) { controller.state.collect { session.update(it) } }
-    LaunchedEffect(ui.ended) { if (ui.ended) exit() }
+
+    /* Saved (close) before the disc screen is told, which then reads the
+     * resume point; close() again on dispose does nothing. The screen is
+     * left once libVLC has stopped: its video output draws on this screen's
+     * surface until then. The session goes then too, and not with the
+     * screen: out of sight, nothing is recomposed until LMP is back, and
+     * the notification would stay. */
+    val leave: () -> Unit = {
+        session.release()
+        onExit()
+    }
+    val exit: () -> Unit = { controller.close(onStopped = leave) }
+    DisposableEffect(controller) { onDispose { controller.close() } }
+    /* From the state itself, not [ui], which stands still out of sight. */
+    LaunchedEffect(controller) {
+        controller.state.first { it.ended }
+        exit()
+    }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle, controller) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_STOP -> controller.toBackground()
+                Lifecycle.Event.ON_START -> controller.toForeground()
+                else -> {}
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
     /* The drive's eject button, its tray locked: back to the disc screen,
      * the tray opening once playback has stopped. */
     LaunchedEffect(controller) {
         app.drives.ejectRequests.collect { deviceName ->
             if (deviceName == request.disc.deviceName)
-                controller.closeAndEject(onStopped = onExit)
+                controller.closeAndEject(onStopped = leave)
         }
     }
 

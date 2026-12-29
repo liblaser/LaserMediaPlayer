@@ -11,6 +11,10 @@ XXXX-XX-XX: Version 0.2.4
     - Avoid copies with a picture-in-picture commentary of a Blu-ray movie (from Kodi)
     - Add Czech, Danish, European Portuguese, Norwegian, Polish, Romanian, Russian, Swedish and Ukrainian UI translations
     - Fix the version chosen on some multi-cut Blu-ray discs not being remembered
+    - Further Android Media Session API integration
+        - Keep audio discs playing after minimizing the app, with a notification to control them
+        - Pause a film when leaving the app
+        - Pause during a call, when another app plays or when headphones are unplugged
     - Update liblaser to version 0.5.0
 
 2026-12-18: Version 0.2.3
