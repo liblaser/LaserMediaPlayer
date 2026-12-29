@@ -90,7 +90,10 @@ android {
         }
         release {
             if (keystore != null) signingConfig = signingConfigs.getByName("release")
-            isMinifyEnabled = false
+            /* R8: the code nothing calls left out, the rest optimized - see
+             * proguard-rules.pro. Not without libVLC's classes, which it
+             * would miss. */
+            isMinifyEnabled = !testsOnly
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }

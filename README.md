@@ -123,7 +123,9 @@ gperf, ragel, unzip and python3.
 A release build, `./gradlew assembleRelease`, is signed with the key that
 `keystore.properties`, at the project's root and not in git, names
 (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`); without it, the APK
-comes out unsigned.
+comes out unsigned. R8 leaves out the code nothing calls
+(`app/proguard-rules.pro`): a class only native code or reflection reaches
+needs a rule there, and works in a debug build without one.
 
 Build options:
 - `-Pfdroid` makes F-Droid's build: the same app, without its own check for
