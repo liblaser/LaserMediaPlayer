@@ -15,7 +15,7 @@ XXXX-XX-XX: Version 0.2.4
         - Keep audio discs playing after minimizing the app, with a notification to control them
         - Pause a film when leaving the app
         - Pause during a call, when another app plays or when headphones are unplugged
-    - Some minor optimizations
+    - Some minor optimizations and fixes
     - Update liblaser to version 0.5.0
 
 2026-12-18: Version 0.2.3

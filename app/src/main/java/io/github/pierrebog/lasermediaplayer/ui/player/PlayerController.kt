@@ -863,16 +863,17 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
 
     /**
      * Back to the start of the chapter, or to the previous one when at its
-     * very start. Never asks libVLC for a chapter before the first or after
-     * the last: the vcd access crashes on it.
+     * very start. By the chapter itself either way, as [nextChapter]: a DVD
+     * finds a time only roughly, by a map of an entry every few seconds.
+     * Never asks libVLC for a chapter before the first or after the last: the
+     * vcd access crashes on it.
      */
     fun previousChapter() {
         if (finished) return
         val ui = _state.value
         val chapter = ui.chapters.getOrNull(ui.chapter) ?: return
-        if (ui.chapter == 0 || _time.value - chapter.startMs > RESTART_THRESHOLD_MS)
-            seekTo(chapter.startMs)
-        else goToChapter(ui.chapter - 1)
+        val restart = ui.chapter == 0 || _time.value - chapter.startMs > RESTART_THRESHOLD_MS
+        goToChapter(if (restart) ui.chapter else ui.chapter - 1)
     }
 
     fun nextChapter() {
@@ -881,10 +882,16 @@ class PlayerController(private val app: LaserApp, private val request: PlaybackR
         if (ui.chapter >= 0 && ui.chapter + 1 < ui.chapters.size) goToChapter(ui.chapter + 1)
     }
 
-    /* By its time without a picture, for seekTo() to keep. */
+    /* By its time without a picture, for seekTo() to keep. Its time is shown
+     * at once: the button pressed again goes on from there. */
     private fun goToChapter(chapter: Int) {
-        if (pictureOff || pictureAwaited) seekTo(_state.value.chapters[chapter].startMs)
-        else player.chapter = chapter
+        val startMs = _state.value.chapters[chapter].startMs
+        if (pictureOff || pictureAwaited) {
+            seekTo(startMs)
+            return
+        }
+        player.chapter = chapter
+        onTime(startMs)
     }
 
     /* ---- playlist (audio screen) ---------------------------------------- */
