@@ -60,6 +60,19 @@ class TrackListsTest {
     }
 
     @Test
+    fun oneLengthIsOneVersionWhateverTheSubtitles() {
+        /* The Matrix: the film five times, with other tracks or none said. */
+        val value = "1,7846400,38,3,7f\n6,7846400,38,3,80\n13,7846400,38,3,0\n" +
+                    "14,7846400,38,0,0\n15,7846400,99,1,0"
+        assertTrue(TrackLists.parseVersions(value).isEmpty())
+        /* The one with the subtitles chosen is played. */
+        val variants = TrackLists.parseVariants("1,7846400,38,3,7f\n6,7846400,38,3,80")
+        assertEquals(6, pickVariant(variants, audioId = 0, subtitleId = 7)?.title)
+        assertEquals(1, pickVariant(variants, audioId = 0, subtitleId = 1)?.title)
+        assertNull(pickVariant(variants, audioId = 0, subtitleId = null))
+    }
+
+    @Test
     fun oneCutInSeveralLanguagesIsOneVersion() {
         /* The French title's credits are a little longer. */
         val value = "3,7230000,20,2,1\n1,7200000,20,1,1"

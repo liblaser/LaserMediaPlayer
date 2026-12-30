@@ -471,8 +471,9 @@ object TrackLists {
      * none. Titles of about one length - within VERSION_SAME_PERCENT of each
      * other - and different audio tracks are one cut localised for several
      * languages: one version, the lowest-numbered title, holding them as its
-     * variants. Of about one length and the same tracks, they are different
-     * cuts, unless as long as each other: copies, the lowest-numbered kept.
+     * variants. Of about one length and the same audio tracks, they are
+     * different cuts, unless as long as each other: variants again if their
+     * subtitles differ, else copies, the lowest-numbered kept.
      * Where the disc does not say what a title carries, length alone tells.
      * Their masks' bit 0 is track id [audioBase], [spuBase]. */
     fun parseVersions(value: String?, audioBase: Int = 0, spuBase: Int = 0): List<VersionInfo> {
@@ -509,6 +510,8 @@ object TrackLists {
                     !known -> group += t
                     group.any { it.isCopyOf(t) } -> {}
                     group.none { it.audioIds == t.audioIds } -> group += t
+                    /* As long, with other subtitles: the same cut. */
+                    group.any { t.lengthMs - it.lengthMs <= VERSION_COPY_MS } -> group += t
                     else -> groups += mutableListOf(t)
                 }
             } else
